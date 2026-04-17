@@ -1,10 +1,10 @@
 {
     'name': 'Advanced Sales Dashboard (AI Powered)',
-    'version': '18.0.2.0.1',
+    'version': '17.0.2.0.1',
     'category': 'Sales/Sales',
     'summary': 'Next-gen analytics: Real-time dynamic tiles, GridStack drag-and-drop layout, Gemini/OpenAI automated insights, and extensive export options.',
     'description': """
-        Transform your Odoo 18 experience with the Advanced Sales Dashboard!
+        Transform your Odoo 17 experience with the Advanced Sales Dashboard!
         
         This module introduces a highly interactive, real-time analytics interface designed to deliver extreme flexibility. Monitor your business with a premium, drag-and-drop dashboard powered by AI.
 

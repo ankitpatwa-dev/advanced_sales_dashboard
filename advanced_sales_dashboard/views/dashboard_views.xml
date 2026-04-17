@@ -11,7 +11,7 @@
     <record id="action_manage_dashboards" model="ir.actions.act_window">
         <field name="name">Manage Dashboards</field>
         <field name="res_model">dashboard.board</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">tree,form</field>
     </record>
 
     <!-- ── Sales Menu ─────────────────────────────────────────── -->
