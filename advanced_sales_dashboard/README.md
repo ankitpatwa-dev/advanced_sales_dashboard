@@ -4,7 +4,7 @@
   </a>
 </p>
 
-<h1 align="center">Advanced Sales Dashboard for Odoo 18</h1>
+<h1 align="center">Advanced Sales Dashboard for Odoo 19</h1>
 
 <p align="center">
   <strong>An AI-powered, real-time analytics dashboard with dynamic widgets, GridStack drag-and-drop layout, and multiple themes. Crafted by <a href="https://devscodespace.com">DevsCodespace</a>.</strong>
@@ -14,7 +14,7 @@
 
 ## 🚀 Overview
 
-The **Advanced Sales Dashboard** is a feature-complete analytics module for Odoo 18 designed to give you extreme flexibility and real-time insights into your sales data. Whether you need a high-level executive overview, a localized team performance chart, or AI-driven insights extracted from your KPIs, this dashboard delivers a premium experience natively inside Odoo.
+The **Advanced Sales Dashboard** is a feature-complete analytics module for Odoo 19 designed to give you extreme flexibility and real-time insights into your sales data. Whether you need a high-level executive overview, a localized team performance chart, or AI-driven insights extracted from your KPIs, this dashboard delivers a premium experience natively inside Odoo.
 
 ### Key Features
 *   ✨ **AI-Powered Insights:** Generate complete dashboards, setup tile configuration with keyword prompts, or extract insights directly from individual charts using Gemini/OpenAI!
@@ -50,7 +50,7 @@ _Select any chart and let the integrated AI engine interpret the data trends, pr
 ## ⚙️ How to Configure the App
 
 ### 1. Installation & Setup
-1. Place the `advanced_sales_dashboard` folder into your Odoo 18 `addons` path.
+1. Place the `advanced_sales_dashboard` folder into your Odoo 19 `addons` path.
 2. Restart your Odoo server.
 3. Turn on **Developer Mode** in Odoo.
 4. Go to **Apps**, click **Update Apps List**, search for `Advanced Sales Dashboard`, and click **Activate**.

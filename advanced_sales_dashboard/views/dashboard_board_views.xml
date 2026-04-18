@@ -48,7 +48,7 @@
                         <group>
                             <field name="user_id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
-                            <field name="is_predefined" groups="advanced_sales_dashboard.group_dashboard_admin"/>
+                            <field name="is_predefined" readonly="1"/>
                             <field name="is_favorite"/>
                         </group>
                         <group>

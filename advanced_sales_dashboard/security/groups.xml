@@ -13,10 +13,17 @@
             <field name="sequence">100</field>
         </record>
 
+        <!-- Privilege — the Odoo 19 intermediary between ir.module.category and res.groups -->
+        <record id="privilege_advanced_sales_dashboard" model="res.groups.privilege">
+            <field name="name">Advanced Sales Dashboard</field>
+            <field name="category_id" ref="module_category_dashboard"/>
+            <field name="sequence">100</field>
+        </record>
+
         <!-- Dashboard User: can VIEW all dashboards they have access to -->
         <record id="group_dashboard_user" model="res.groups">
             <field name="name">Dashboard User</field>
-            <field name="category_id" ref="module_category_dashboard"/>
+            <field name="privilege_id" ref="privilege_advanced_sales_dashboard"/>
             <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
             <field name="comment">Can view dashboards. Cannot create or modify.</field>
         </record>
@@ -24,7 +31,7 @@
         <!-- Dashboard Manager: can create, edit, delete and share dashboards -->
         <record id="group_dashboard_manager" model="res.groups">
             <field name="name">Dashboard Manager</field>
-            <field name="category_id" ref="module_category_dashboard"/>
+            <field name="privilege_id" ref="privilege_advanced_sales_dashboard"/>
             <field name="implied_ids" eval="[(4, ref('group_dashboard_user'))]"/>
             <field name="comment">Can create and manage dashboards and tiles.</field>
         </record>
@@ -32,7 +39,7 @@
         <!-- Dashboard Admin: full access including AI settings, predefined dashboards -->
         <record id="group_dashboard_admin" model="res.groups">
             <field name="name">Dashboard Administrator</field>
-            <field name="category_id" ref="module_category_dashboard"/>
+            <field name="privilege_id" ref="privilege_advanced_sales_dashboard"/>
             <field name="implied_ids" eval="[(4, ref('group_dashboard_manager'))]"/>
             <field name="comment">Full dashboard access including AI API configuration and predefined dashboard management.</field>
         </record>

@@ -279,16 +279,17 @@ class SalesDashboard(models.AbstractModel):
         if not item.group_by_field:
             return {'labels': [], 'datasets': []}
 
-        Model    = self.env[item.model_name]
-        measure  = item.measure_field or 'id'
-        operator = item.measure_operator or 'sum'
-        groupby  = item.group_by_field
-        order    = f'{measure}:{operator} {"DESC" if item.sort_order == "desc" else "ASC"}'
-        limit    = item.record_limit or 10
+        Model      = self.env[item.model_name]
+        measure    = item.measure_field or 'id'
+        operator   = item.measure_operator or 'sum'
+        groupby    = item.group_by_field
+        agg_key    = f'{measure}:{operator}'
+        order      = f'{agg_key} {"DESC" if item.sort_order == "desc" else "ASC"}'
+        limit      = item.record_limit or 10
 
         try:
             rows = Model._read_group(
-                domain, [groupby], [f'{measure}:{operator}'],
+                domain, [groupby], [agg_key],
                 order=order, limit=limit
             )
         except Exception as e:
@@ -298,8 +299,9 @@ class SalesDashboard(models.AbstractModel):
         labels  = []
         dataset = []
         for row in rows:
-            grp  = row[0]
-            val  = row[1]
+            # Odoo 19: _read_group returns list-of-dicts keyed by field name
+            grp  = row[groupby]
+            val  = row.get(agg_key, 0) or 0
             lbl  = grp.display_name if hasattr(grp, 'display_name') else str(grp) if grp else 'Unknown'
             labels.append(lbl)
             dataset.append(val)
@@ -359,10 +361,12 @@ class SalesDashboard(models.AbstractModel):
         if operator == 'count':
             return Model.search_count(domain)
         elif operator in ('sum', 'avg', 'min', 'max'):
-            field = field or 'id'
+            field   = field or 'id'
+            agg_key = f'{field}:{operator}'
             try:
-                rows = Model._read_group(domain, [], [f'{field}:{operator}'])
-                return rows[0][0] if rows else 0
+                # Odoo 19: _read_group returns list-of-dicts
+                rows = Model._read_group(domain, [], [agg_key])
+                return rows[0].get(agg_key, 0) or 0 if rows else 0
             except Exception:
                 return 0
         return 0
@@ -580,10 +584,11 @@ class SalesDashboard(models.AbstractModel):
         SaleOrder = self.env['sale.order']
         OrderLine = self.env['sale.order.line']
 
+        # Odoo 19: _read_group returns list-of-dicts keyed by field / aggregate expression
         groupby = 'date_order:day' if date_filter in ('today', 'week') else 'date_order:month'
         revenue_trend_data = SaleOrder._read_group(domain, [groupby], ['amount_untaxed:sum'])
-        revenue_labels     = [str(r[0]) for r in revenue_trend_data]
-        revenue_dataset    = [r[1] for r in revenue_trend_data]
+        revenue_labels     = [str(r[groupby]) for r in revenue_trend_data]
+        revenue_dataset    = [r.get('amount_untaxed:sum', 0) or 0 for r in revenue_trend_data]
 
         line_domain = []
         for d in domain:
@@ -597,15 +602,17 @@ class SalesDashboard(models.AbstractModel):
             line_domain, ['product_id'], ['price_subtotal:sum'],
             order='price_subtotal:sum DESC', limit=10
         )
-        product_labels  = [r[0].display_name if r[0] else 'Unknown' for r in product_sales]
-        product_dataset = [r[1] for r in product_sales]
+        product_labels  = [r['product_id'].display_name if r['product_id'] else 'Unknown' for r in product_sales]
+        product_dataset = [r.get('price_subtotal:sum', 0) or 0 for r in product_sales]
 
         partner_sales   = SaleOrder._read_group(domain, ['partner_id'], ['amount_untaxed:sum'])
         country_totals  = {}
-        for partner, total in partner_sales:
-            cname = partner.country_id.name if partner and partner.country_id else 'Unknown'
+        for row in partner_sales:
+            partner = row['partner_id']
+            total   = row.get('amount_untaxed:sum', 0) or 0
+            cname   = partner.country_id.name if partner and partner.country_id else 'Unknown'
             country_totals[cname] = country_totals.get(cname, 0) + total
-        sorted_c      = sorted(country_totals.items(), key=lambda x: x[1], reverse=True)[:5]
+        sorted_c        = sorted(country_totals.items(), key=lambda x: x[1], reverse=True)[:5]
         country_labels  = [c[0] for c in sorted_c]
         country_dataset = [c[1] for c in sorted_c]
 
@@ -616,7 +623,8 @@ class SalesDashboard(models.AbstractModel):
         }
 
     def _get_top_performers(self, domain):
-        SaleOrder   = self.env['sale.order']
+        # Odoo 19: _read_group returns list-of-dicts keyed by field / aggregate expression
+        SaleOrder    = self.env['sale.order']
         salespersons = SaleOrder._read_group(
             domain, ['user_id'], ['amount_untaxed:sum'],
             order='amount_untaxed:sum DESC', limit=5
@@ -626,8 +634,16 @@ class SalesDashboard(models.AbstractModel):
             order='amount_untaxed:sum DESC', limit=5
         )
         return {
-            'salespersons': [{'name': r[0].name if r[0] else 'None', 'revenue': r[1]} for r in salespersons],
-            'customers':    [{'name': r[0].name if r[0] else 'None', 'revenue': r[1]} for r in customers],
+            'salespersons': [
+                {'name': r['user_id'].name if r['user_id'] else 'None',
+                 'revenue': r.get('amount_untaxed:sum', 0) or 0}
+                for r in salespersons
+            ],
+            'customers': [
+                {'name': r['partner_id'].name if r['partner_id'] else 'None',
+                 'revenue': r.get('amount_untaxed:sum', 0) or 0}
+                for r in customers
+            ],
         }
 
     def _get_recent_orders(self, domain):
