@@ -4,27 +4,29 @@
 <!-- =========================================================================
      DashboardItem wrapper — card shell with controls
      ========================================================================= -->
-<t t-name="advanced_sales_dashboard.Item" owl="1">
-    <div class="dash-card"
-         t-att-style="`--kpi-color:${kpiColor}`">
+<t t-name="advanced_sales_dashboard.Item">
+    <div t-attf-class="dash-card o_asd_tile o_asd_tile_{{ this.props.config.item_type }}"
+         t-att-data-tile-name="this.props.config.name"
+         t-att-style="`--kpi-color:${this.kpiColor}`">
 
         <!-- Card header -->
         <div class="card-header">
             <div class="card-title">
-                <!-- Drag handle — only rendered in edit mode; GridStack uses `.drag-handle` -->
-                <t t-if="props.editMode">
+                <!-- Drag handle: only in edit mode; GridStack uses `.drag-handle` -->
+                <t t-if="this.props.editMode">
                     <span class="drag-handle" title="Drag to reposition">
-                        <i class="fa fa-th"/>
+                        <i class="oi" data-icon="drag_indicator" role="img" aria-hidden="true"/>
                     </span>
                 </t>
-                <i t-attf-class="card-icon fa {{ props.config.icon || 'fa-bar-chart' }}"
-                   t-att-style="`color:${kpiColor}`"/>
-                <span t-esc="props.config.name"/>
+                <i class="oi card-icon" t-att-data-icon="this.props.config.icon || 'bar_chart'"
+                   role="img" aria-hidden="true"
+                   t-att-style="`color:${this.kpiColor}`"/>
+                <span class="o_asd_tile_title" t-out="this.props.config.name"/>
                 <!-- Drill breadcrumb -->
-                <t t-if="state.drillStack.length">
+                <t t-if="this.state.drillStack.length">
                     <span style="font-weight:400;opacity:.6;margin:0 4px;">›</span>
-                    <t t-foreach="state.drillStack" t-as="crumb" t-key="crumb_index">
-                        <span t-esc="crumb.label"/>
+                    <t t-foreach="this.state.drillStack" t-as="crumb" t-key="crumb_index">
+                        <span class="o_asd_crumb" t-out="crumb.label"/>
                         <span t-if="!crumb_last" style="margin:0 3px;">›</span>
                     </t>
                 </t>
@@ -32,51 +34,59 @@
 
             <div class="card-actions">
                 <!-- Drill-up -->
-                <t t-if="state.drillStack.length">
-                    <button class="card-action-btn" t-on-click="drillUp" title="Drill up">
-                        <i class="fa fa-arrow-up"/>
+                <t t-if="this.state.drillStack.length">
+                    <button class="card-action-btn o_asd_drill_up" t-on-click="this.drillUp" title="Drill up" aria-label="Drill up">
+                        <i class="oi" data-icon="arrow_upward" role="img" aria-hidden="true"/>
                     </button>
                 </t>
 
                 <!-- AI insights (not for todo/note) -->
-                <t t-if="!['todo','note'].includes(props.config.item_type)">
-                    <button class="card-action-btn" t-on-click="loadAIInsights" title="AI Insights">
-                        <i class="fa fa-magic"/>
+                <t t-if="this.isDataItem">
+                    <button class="card-action-btn o_asd_ai" t-on-click="this.loadAIInsights" title="AI Insights" aria-label="AI Insights">
+                        <i class="oi" data-icon="wand_stars" role="img" aria-hidden="true"/>
                     </button>
                 </t>
 
                 <!-- List style toggle -->
-                <t t-if="props.config.item_type === 'list'">
-                    <button class="card-action-btn" t-on-click="toggleListStyle" title="Toggle list style">
-                        <i t-attf-class="fa {{ state.listStyle === 'card' ? 'fa-table' : 'fa-th-list' }}"/>
+                <t t-if="this.props.config.item_type === 'list'">
+                    <button class="card-action-btn o_asd_list_style" t-on-click="this.toggleListStyle" title="Toggle list style" aria-label="Toggle list style">
+                        <i class="oi" t-att-data-icon="this.state.listStyle === 'card' ? 'table' : 'view_list'" role="img" aria-hidden="true"/>
                     </button>
                 </t>
 
                 <!-- Open full view -->
-                <t t-if="props.config.model_name">
-                    <button class="card-action-btn" t-on-click="openFullView" title="View all records">
-                        <i class="fa fa-external-link"/>
+                <t t-if="this.isDataItem and this.props.config.model_name">
+                    <button class="card-action-btn o_asd_open" t-on-click="this.openFullView" title="View all records" aria-label="View all records">
+                        <i class="oi" data-icon="open_in_new" role="img" aria-hidden="true"/>
                     </button>
                 </t>
 
-                <!-- Download dropdown -->
-                <t t-if="!['todo','note'].includes(props.config.item_type)">
-                    <button class="card-action-btn" t-on-click="downloadCSV"   title="Export CSV">   <i class="fa fa-file-text-o"/></button>
-                    <button class="card-action-btn" t-on-click="downloadExcel" title="Export Excel"> <i class="fa fa-file-excel-o"/></button>
-                    <button class="card-action-btn" t-on-click="downloadPDF"   title="Export PDF">   <i class="fa fa-file-pdf-o"/></button>
-                    <t t-if="props.config.item_type === 'chart'">
-                        <button class="card-action-btn" t-on-click="downloadPNG" title="Export PNG"><i class="fa fa-image"/></button>
+                <!-- Downloads -->
+                <t t-if="this.isDataItem">
+                    <button class="card-action-btn o_asd_csv" t-on-click="this.downloadCSV" title="Export CSV" aria-label="Export CSV">
+                        <i class="oi" data-icon="description" role="img" aria-hidden="true"/>
+                    </button>
+                    <button class="card-action-btn o_asd_xlsx" t-on-click="this.downloadExcel" title="Export Excel" aria-label="Export Excel">
+                        <i class="oi" data-icon="table_chart" role="img" aria-hidden="true"/>
+                    </button>
+                    <button class="card-action-btn o_asd_pdf" t-on-click="this.downloadPDF" title="Export PDF" aria-label="Export PDF">
+                        <i class="oi" data-icon="picture_as_pdf" role="img" aria-hidden="true"/>
+                    </button>
+                    <t t-if="this.props.config.item_type === 'chart'">
+                        <button class="card-action-btn o_asd_png" t-on-click="this.downloadPNG" title="Export PNG" aria-label="Export PNG">
+                            <i class="oi" data-icon="image" role="img" aria-hidden="true"/>
+                        </button>
                     </t>
                 </t>
 
                 <!-- Edit (only edit mode) -->
-                <t t-if="props.editMode">
-                    <button class="card-action-btn" t-on-click="editItem" title="Configure tile">
-                        <i class="fa fa-cog"/>
+                <t t-if="this.props.editMode">
+                    <button class="card-action-btn o_asd_configure" t-on-click="this.editItem" title="Configure tile" aria-label="Configure tile">
+                        <i class="oi" data-icon="settings" role="img" aria-hidden="true"/>
                     </button>
-                    <button class="card-action-btn" t-on-click="deleteItem" title="Remove tile"
+                    <button t-if="this.props.canDelete" class="card-action-btn o_asd_remove" t-on-click="this.deleteItem" title="Remove tile" aria-label="Remove tile"
                             style="color:var(--dash-danger)">
-                        <i class="fa fa-trash"/>
+                        <i class="oi" data-icon="delete" role="img" aria-hidden="true"/>
                     </button>
                 </t>
             </div>
@@ -85,7 +95,7 @@
         <!-- Card body -->
         <div class="card-body">
             <!-- Loading -->
-            <t t-if="state.loading">
+            <t t-if="this.state.loading">
                 <div class="dash-loading">
                     <div class="spinner"/>
                     <span>Loading…</span>
@@ -93,67 +103,67 @@
             </t>
 
             <!-- Error -->
-            <t t-elif="state.error">
-                <div class="dash-empty">
-                    <i class="fa fa-exclamation-circle" style="color:var(--dash-danger)"/>
-                    <span t-esc="state.error"/>
-                    <button class="dash-btn" t-on-click="fetchData" style="margin-top:8px;font-size:11px;">Retry</button>
+            <t t-elif="this.state.error">
+                <div class="dash-empty o_asd_tile_error">
+                    <i class="oi" data-icon="error" role="img" aria-hidden="true" style="color:var(--dash-danger)"/>
+                    <span t-out="this.state.error"/>
+                    <button class="dash-btn" t-on-click="this.retry" style="margin-top:8px;font-size:11px;">Retry</button>
                 </div>
             </t>
 
             <!-- AI Insights overlay -->
-            <t t-elif="state.showAIInsights">
-                <div style="height:100%;display:flex;flex-direction:column;">
+            <t t-elif="this.state.showAIInsights">
+                <div class="o_asd_ai_panel" style="height:100%;display:flex;flex-direction:column;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                         <span style="font-size:12px;font-weight:700;color:var(--dash-primary)">
-                            <i class="fa fa-magic me-1"/> AI Insights
+                            <i class="oi me-1" data-icon="wand_stars" role="img" aria-hidden="true"/> AI Insights
                         </span>
-                        <button class="card-action-btn" t-on-click="() => this.state.showAIInsights = false">
-                            <i class="fa fa-times"/>
+                        <button class="card-action-btn o_asd_ai_close" t-on-click="this.closeAIInsights" title="Close" aria-label="Close">
+                            <i class="oi" data-icon="close" role="img" aria-hidden="true"/>
                         </button>
                     </div>
-                    <t t-if="state.aiLoading">
+                    <t t-if="this.state.aiLoading">
                         <div class="dash-loading"><div class="spinner"/><span>Analysing…</span></div>
                     </t>
                     <t t-else="">
-                        <div style="font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-y:auto;flex:1;"
-                             t-esc="state.aiText"/>
+                        <div class="o_asd_ai_text" style="font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-y:auto;flex:1;"
+                             t-out="this.state.aiText"/>
                     </t>
                 </div>
             </t>
 
             <!-- KPI Card -->
-            <t t-elif="props.config.item_type === 'kpi'">
-                <t t-if="state.data">
-                    <div class="kpi-value" t-esc="formatDisplay(state.data.value || 0)"/>
-                    <t t-if="props.config.compare_period">
-                        <div t-attf-class="kpi-growth {{ growthClass }}">
-                            <i t-attf-class="fa {{ state.data.growth >= 0 ? 'fa-arrow-up' : 'fa-arrow-down' }}"/>
-                            <span t-esc="Math.abs(state.data.growth || 0).toFixed(2)"/>% vs previous
+            <t t-elif="this.props.config.item_type === 'kpi'">
+                <t t-if="this.state.data">
+                    <div class="kpi-value" t-out="this.formatDisplay(this.state.data.value || 0)"/>
+                    <t t-if="this.props.config.compare_period">
+                        <div t-attf-class="kpi-growth {{ this.growthClass }}">
+                            <i class="oi" t-att-data-icon="this.state.data.growth >= 0 ? 'arrow_upward' : 'arrow_downward'" role="img" aria-hidden="true"/>
+                            <span t-out="Math.abs(this.state.data.growth || 0).toFixed(2)"/>% vs previous
                         </div>
                     </t>
-                    <t t-if="props.config.has_target">
+                    <t t-if="this.props.config.has_target">
                         <div class="kpi-target-bar">
                             <div class="target-label">
-                                <span t-esc="props.config.target_label || 'Target'"/>
-                                <span t-esc="formatDisplay(props.config.target_value)"/>
+                                <span t-out="this.props.config.target_label || 'Target'"/>
+                                <span t-out="this.formatDisplay(this.props.config.target_value)"/>
                             </div>
                             <div class="target-track">
                                 <div class="target-fill"
-                                     t-att-style="`width:${state.data?.target_progress || 0}%`"/>
+                                     t-att-style="`width:${this.state.data.target_progress || 0}%`"/>
                             </div>
                             <div style="text-align:right;font-size:11px;margin-top:2px;color:var(--dash-muted)">
-                                <t t-esc="state.data?.target_progress || 0"/>%
+                                <t t-out="this.state.data.target_progress || 0"/>%
                             </div>
                         </div>
                     </t>
                 </t>
-                <t t-else=""><div class="dash-empty"><i class="fa fa-inbox"/><span>No data</span></div></t>
+                <t t-else=""><div class="dash-empty"><i class="oi" data-icon="inbox" role="img" aria-hidden="true"/><span>No data</span></div></t>
             </t>
 
             <!-- Gauge / Progress Ring -->
-            <t t-elif="props.config.item_type === 'gauge'">
-                <t t-if="state.data">
+            <t t-elif="this.props.config.item_type === 'gauge'">
+                <t t-if="this.state.data">
                     <div class="gauge-wrap">
                         <svg class="gauge-svg" width="140" height="80" viewBox="0 0 140 80">
                             <!-- Track -->
@@ -163,48 +173,51 @@
                             <!-- Fill -->
                             <path d="M 15 75 A 55 55 0 0 1 125 75"
                                   fill="none"
-                                  t-att-stroke="kpiColor"
+                                  t-att-stroke="this.kpiColor"
                                   stroke-width="12"
                                   stroke-linecap="round"
                                   stroke-dasharray="172.78"
-                                  t-att-stroke-dashoffset="172.78 * (1 - (state.data?.target_progress || 0) / 100)"/>
+                                  t-att-stroke-dashoffset="this.gaugeDashOffset"/>
                         </svg>
-                        <div class="gauge-value" t-esc="formatDisplay(state.data.value || 0)"/>
+                        <div class="gauge-value" t-out="this.formatDisplay(this.state.data.value || 0)"/>
                         <div class="gauge-label">
-                            <span t-esc="state.data?.target_progress || 0"/>% of
-                            <span t-esc="formatDisplay(state.data.target || 0)"/>
+                            <span t-out="this.state.data.target_progress || 0"/>% of
+                            <span t-out="this.formatDisplay(this.state.data.target || 0)"/>
                         </div>
                     </div>
                 </t>
-                <t t-else=""><div class="dash-empty"><i class="fa fa-circle-o"/></div></t>
+                <t t-else=""><div class="dash-empty"><i class="oi" data-icon="speed" role="img" aria-hidden="true"/></div></t>
             </t>
 
             <!-- Chart -->
-            <t t-elif="props.config.item_type === 'chart'">
+            <t t-elif="this.props.config.item_type === 'chart'">
                 <div class="chart-wrap">
-                    <canvas t-ref="chartCanvas" style="max-height:100%;"/>
+                    <canvas t-ref="this.chartRef" style="max-height:100%;"/>
+                    <t t-if="this.state.data and !(this.state.data.labels or []).length">
+                        <div class="dash-empty o_asd_chart_empty"><i class="oi" data-icon="bar_chart" role="img" aria-hidden="true"/><span>No data</span></div>
+                    </t>
                 </div>
             </t>
 
             <!-- List (compact table or card) -->
-            <t t-elif="props.config.item_type === 'list'">
-                <t t-if="state.data and state.data.records and state.data.records.length">
+            <t t-elif="this.props.config.item_type === 'list'">
+                <t t-if="this.state.data and this.state.data.records and this.state.data.records.length">
                     <!-- Compact table -->
-                    <t t-if="state.listStyle === 'compact'">
+                    <t t-if="this.state.listStyle === 'compact'">
                         <div style="overflow-x:auto;height:100%;">
                             <table class="dash-list-table">
                                 <thead>
                                     <tr>
-                                        <t t-foreach="state.data.fields || []" t-as="fld" t-key="fld">
-                                            <th t-esc="fld"/>
+                                        <t t-foreach="this.state.data.fields || []" t-as="fld" t-key="fld">
+                                            <th t-out="fld"/>
                                         </t>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <t t-foreach="state.data.records" t-as="rec" t-key="rec_index">
+                                    <t t-foreach="this.state.data.records" t-as="rec" t-key="rec_index">
                                         <tr>
-                                            <t t-foreach="state.data.fields || []" t-as="fld" t-key="fld">
-                                                <td t-esc="rec[fld] !== undefined ? rec[fld] : ''"/>
+                                            <t t-foreach="this.state.data.fields || []" t-as="fld" t-key="fld">
+                                                <td t-out="this.formatCell(rec[fld])"/>
                                             </t>
                                         </tr>
                                     </t>
@@ -215,15 +228,15 @@
                     <!-- Card list -->
                     <t t-else="">
                         <div class="dash-card-list" style="overflow-y:auto;height:100%;">
-                            <t t-foreach="state.data.records" t-as="rec" t-key="rec_index">
+                            <t t-foreach="this.state.data.records" t-as="rec" t-key="rec_index">
                                 <div class="card-list-item">
-                                    <div class="cli-idx" t-esc="rec_index + 1"/>
+                                    <div class="cli-idx" t-out="rec_index + 1"/>
                                     <div style="flex:1;min-width:0;">
-                                        <t t-foreach="state.data.fields || []" t-as="fld" t-key="fld">
+                                        <t t-foreach="this.state.data.fields || []" t-as="fld" t-key="fld">
                                             <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                 <span style="color:var(--dash-muted);font-size:10px;"
-                                                      t-esc="fld + ': '"/>
-                                                <span t-esc="rec[fld] !== undefined ? rec[fld] : ''"/>
+                                                      t-out="fld + ': '"/>
+                                                <span t-out="this.formatCell(rec[fld])"/>
                                             </div>
                                         </t>
                                     </div>
@@ -234,50 +247,55 @@
                 </t>
                 <t t-else="">
                     <div class="dash-empty">
-                        <i class="fa fa-list"/>
+                        <i class="oi" data-icon="list_alt" role="img" aria-hidden="true"/>
                         <span>No records found</span>
                     </div>
                 </t>
             </t>
 
             <!-- To-Do -->
-            <t t-elif="props.config.item_type === 'todo'">
+            <t t-elif="this.props.config.item_type === 'todo'">
                 <div style="overflow-y:auto;height:100%;">
                     <ul class="todo-list">
-                        <t t-foreach="todoItemsState" t-as="todo" t-key="todo_index">
+                        <t t-foreach="this.todoItems" t-as="todo" t-key="todo_index">
                             <li t-attf-class="todo-item {{ todo.done ? 'done' : '' }}">
                                 <input type="checkbox" t-att-checked="todo.done"
+                                       t-att-disabled="!this.props.canEdit"
+                                       t-att-aria-label="todo.text"
                                        t-on-change="() => this.toggleTodo(todo_index)"/>
-                                <span t-esc="todo.text"/>
-                                <button class="card-action-btn ms-auto" style="opacity:.4"
+                                <span t-out="todo.text"/>
+                                <button t-if="this.props.canEdit" class="card-action-btn ms-auto o_asd_todo_delete" style="opacity:.4"
+                                        title="Remove task" aria-label="Remove task"
                                         t-on-click="() => this.deleteTodo(todo_index)">
-                                    <i class="fa fa-times"/>
+                                    <i class="oi" data-icon="close" role="img" aria-hidden="true"/>
                                 </button>
                             </li>
                         </t>
-                        <li class="todo-add">
-                            <input type="text" placeholder="Add a task…" t-on-keydown="(e) => e.key === 'Enter' &amp;&amp; this.addTodo(e)"/>
-                            <button t-on-click="(e) => this.addTodo(e)">+</button>
+                        <li class="todo-add" t-if="this.props.canEdit">
+                            <input type="text" placeholder="Add a task…" aria-label="New task" t-on-keydown="this.onTodoKeydown"/>
+                            <button t-on-click="this.addTodo" title="Add task" aria-label="Add task">+</button>
                         </li>
                     </ul>
                 </div>
             </t>
 
             <!-- Note -->
-            <t t-elif="props.config.item_type === 'note'">
+            <t t-elif="this.props.config.item_type === 'note'">
                 <textarea class="note-body"
-                          t-att-style="`background:${props.config.note_bg_color || '#fff9c4'}`"
-                          t-att-value="state.data?.note_content || props.config.note_content || ''"
+                          t-att-style="`background:${this.props.config.note_bg_color || '#fff9c4'}`"
+                          t-att-readonly="!this.props.canEdit"
+                          aria-label="Note"
+                          t-att-value="this.state.data?.note_content ?? this.props.config.note_content ?? ''"
                           placeholder="Write a note…"
-                          t-on-change="saveNote"/>
+                          t-on-change="this.saveNote"/>
             </t>
 
         </div>
 
         <!-- Card footer (shows unit / currency hint) -->
-        <t t-if="props.config.unit_type === 'monetary' and props.config.currency_name">
+        <t t-if="this.props.config.unit_type === 'monetary' and this.props.config.currency_name and ['chart', 'list'].includes(this.props.config.item_type)">
             <div class="card-footer">
-                Currency: <b t-esc="props.config.currency_name"/>
+                Currency: <b t-out="this.props.config.currency_name"/>
             </div>
         </t>
 

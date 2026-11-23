@@ -1,15 +1,23 @@
 # -*- coding: utf-8 -*-
 from odoo import models, fields, api, _
-from odoo.exceptions import UserError
 from odoo.tools.safe_eval import safe_eval
 from dateutil.relativedelta import relativedelta
-from datetime import datetime, date
+from datetime import date, datetime
 import json
 import logging
 import urllib.request
 import urllib.error
 
 _logger = logging.getLogger(__name__)
+
+# Length of one group for each date granularity (used to drill down on a date bar).
+DATE_GRANULARITY_STEP = {
+    'day': relativedelta(days=1),
+    'week': relativedelta(weeks=1),
+    'month': relativedelta(months=1),
+    'quarter': relativedelta(months=3),
+    'year': relativedelta(years=1),
+}
 
 # ── Color palettes for charts ─────────────────────────────────────────────────
 PALETTES = {
@@ -33,7 +41,7 @@ class SalesDashboard(models.AbstractModel):
     @api.model
     def get_dashboard_data(self, date_filter='month', salesperson_id=False,
                            team_id=False, company_id=False):
-        domain = [('state', 'in', ['sale', 'done'])]
+        domain = [('state', 'in', ['sale'])]
         if salesperson_id:
             domain.append(('user_id', '=', int(salesperson_id)))
         if team_id:
@@ -71,8 +79,10 @@ class SalesDashboard(models.AbstractModel):
         domain_cur = list(domain)
         domain_prev = list(domain)
         if start_date:
-            domain_cur  += [('date_order', '>=', start_date), ('date_order', '<=', today)]
-            domain_prev += [('date_order', '>=', prev_start), ('date_order', '<=', prev_end)]
+            # date_order is a datetime: compare with the next day's midnight to keep the last day
+            one_day = relativedelta(days=1)
+            domain_cur  += [('date_order', '>=', start_date), ('date_order', '<', today + one_day)]
+            domain_prev += [('date_order', '>=', prev_start), ('date_order', '<', prev_end + one_day)]
 
         kpi          = self._get_kpi_data(domain_cur, domain_prev)
         chart        = self._get_chart_data(domain_cur, date_filter)
@@ -96,15 +106,20 @@ class SalesDashboard(models.AbstractModel):
         params = params or {}
         item = self.env['dashboard.item'].browse(item_id)
         if not item.exists():
-            return {'error': 'Item not found'}
+            return {'error': _('Item not found')}
+        # A tile of a dashboard the user cannot see is refused, not computed
+        item.check_access('read')
 
         try:
+            if item.item_type not in ('todo', 'note'):
+                if not item.model_name or item.model_name not in self.env:
+                    return {'error': _('Unknown model: %s', item.model_name or '')}
             domain = self._expand_domain(item.domain or '[]', item)
             domain += self._get_date_domain(item, params)
             # drill-down extra filter
             drill = params.get('drill_domain')
             if drill:
-                domain += safe_eval(drill) if isinstance(drill, str) else drill
+                domain += safe_eval(drill) if isinstance(drill, str) else list(drill)
 
             if item.item_type == 'kpi':
                 return self._item_kpi(item, domain, params)
@@ -121,7 +136,9 @@ class SalesDashboard(models.AbstractModel):
             else:
                 return {}
         except Exception as e:
-            _logger.error("Dashboard item %s error: %s", item_id, e, exc_info=True)
+            # Mostly configuration mistakes (unknown field, bad domain): shown on the tile
+            _logger.warning("Dashboard item %s error: %s", item_id, e)
+            _logger.debug("Dashboard item %s traceback", item_id, exc_info=True)
             return {'error': str(e)}
 
     @api.model
@@ -170,10 +187,13 @@ class SalesDashboard(models.AbstractModel):
         cids = ','.join(str(c) for c in self.env.companies.ids)
         domain_str = domain_str.replace('%UID', uid)
         domain_str = domain_str.replace('%MYCOMPANY', str(self.env.company.id))
+        domain_str = domain_str.replace('%COMPANY', cids)
         try:
-            return safe_eval(domain_str) or []
+            return list(safe_eval(domain_str) or [])
         except Exception:
-            return []
+            # An invalid domain must not silently widen the tile to every record.
+            _logger.warning("Invalid dashboard domain %r on item %s", domain_str, item and item.id)
+            return [('id', '=', 0)]
 
     def _get_date_domain(self, item, params=None):
         """Return a date filter domain list for a dashboard.item."""
@@ -188,8 +208,11 @@ class SalesDashboard(models.AbstractModel):
             ds = params.get('date_start') or (str(item.date_start) if item.date_start else None)
             de = params.get('date_end')   or (str(item.date_end)   if item.date_end   else None)
             d = []
-            if ds: d.append((date_field, '>=', ds))
-            if de: d.append((date_field, '<=', de))
+            if ds:
+                d.append((date_field, '>=', ds))
+            if de:
+                # '<' next day so that a datetime field keeps the whole last day
+                d.append((date_field, '<', fields.Date.to_date(de) + relativedelta(days=1)))
             return d
 
         start = False
@@ -206,7 +229,7 @@ class SalesDashboard(models.AbstractModel):
             start = today.replace(month=1, day=1)
 
         if start:
-            return [(date_field, '>=', start), (date_field, '<=', today)]
+            return [(date_field, '>=', start), (date_field, '<', today + relativedelta(days=1))]
         return []
 
     def _prev_period_domain(self, item, params=None):
@@ -242,7 +265,7 @@ class SalesDashboard(models.AbstractModel):
             end       = cur_start - relativedelta(days=1)
 
         if start and end:
-            return [(date_field, '>=', start), (date_field, '<=', end)]
+            return [(date_field, '>=', start), (date_field, '<', end + relativedelta(days=1))]
         return []
 
     # =========================================================================
@@ -287,6 +310,14 @@ class SalesDashboard(models.AbstractModel):
         order      = f'{agg_key} {"DESC" if item.sort_order == "desc" else "ASC"}'
         limit      = item.record_limit or 10
 
+        if operator == 'count':
+            agg_key = '__count'
+            order = f'__count {"DESC" if item.sort_order == "desc" else "ASC"}'
+        fname, __, granularity = groupby.partition(':')
+        if granularity:
+            # Date groups read best in chronological order
+            order = groupby
+
         try:
             rows = Model._read_group(
                 domain, [groupby], [agg_key],
@@ -294,17 +325,16 @@ class SalesDashboard(models.AbstractModel):
             )
         except Exception as e:
             _logger.warning("Chart read_group error: %s", e)
-            return {'labels': [], 'datasets': []}
+            return {'labels': [], 'datasets': [], 'error': str(e)}
 
+        field = Model._fields.get(fname)
         labels  = []
         dataset = []
-        for row in rows:
-            # Odoo 19: _read_group returns list-of-dicts keyed by field name
-            grp  = row[groupby]
-            val  = row.get(agg_key, 0) or 0
-            lbl  = grp.display_name if hasattr(grp, 'display_name') else str(grp) if grp else 'Unknown'
-            labels.append(lbl)
-            dataset.append(val)
+        drill_domains = []
+        for grp, val in rows:
+            labels.append(self._group_label(field, grp, granularity))
+            dataset.append(val or 0)
+            drill_domains.append(self._group_domain(field, fname, grp, granularity))
 
         palette = PALETTES.get(item.chart_color_palette, PALETTES['default'])
         colors  = (palette * ((len(dataset) // len(palette)) + 1))[:len(dataset)]
@@ -315,7 +345,38 @@ class SalesDashboard(models.AbstractModel):
             'chart_type':   item.chart_type,
             'drill_model':  item.model_name,
             'drill_field':  item.group_by_field,
+            'drill_domains': drill_domains,
         }
+
+    def _group_label(self, field, value, granularity=''):
+        if isinstance(value, models.BaseModel):
+            return value.display_name if value else _('Unknown')
+        if value is False or value is None:
+            return _('Unknown')
+        if isinstance(value, (date, datetime)):
+            if granularity == 'day':
+                return value.strftime('%d %b %Y')
+            if granularity == 'week':
+                return _('W%(week)s %(year)s', week=value.strftime('%V'), year=value.strftime('%G'))
+            if granularity == 'quarter':
+                return f'Q{(value.month - 1) // 3 + 1} {value.year}'
+            if granularity == 'year':
+                return str(value.year)
+            return value.strftime('%b %Y')
+        if field and field.type == 'selection':
+            selection = dict(field._description_selection(self.env))
+            return selection.get(value, str(value))
+        return str(value)
+
+    def _group_domain(self, field, fname, value, granularity=''):
+        if isinstance(value, models.BaseModel):
+            return [(fname, '=', value.id or False)]
+        if granularity and isinstance(value, (date, datetime)) and granularity in DATE_GRANULARITY_STEP:
+            end = value + DATE_GRANULARITY_STEP[granularity]
+            return [(fname, '>=', str(value)), (fname, '<', str(end))]
+        if isinstance(value, (date, datetime)):
+            return [(fname, '=', str(value))]
+        return [(fname, '=', value)]
 
     def _item_list(self, item, domain):
         Model = self.env[item.model_name]
@@ -363,12 +424,10 @@ class SalesDashboard(models.AbstractModel):
         elif operator in ('sum', 'avg', 'min', 'max'):
             field   = field or 'id'
             agg_key = f'{field}:{operator}'
-            try:
-                # Odoo 19: _read_group returns list-of-dicts
-                rows = Model._read_group(domain, [], [agg_key])
-                return rows[0].get(agg_key, 0) or 0 if rows else 0
-            except Exception:
-                return 0
+            # _read_group returns a list of tuples: [(aggregate,)] without groupby.
+            # Errors (unknown field...) reach get_item_data, which shows them on the tile.
+            rows = Model._read_group(domain, [], [agg_key])
+            return (rows[0][0] or 0) if rows else 0
         return 0
 
     # =========================================================================
@@ -377,7 +436,7 @@ class SalesDashboard(models.AbstractModel):
     @api.model
     def ai_generate_dashboard(self, prompt):
         """Use the configured AI provider to auto-create a dashboard layout."""
-        api_key  = self.env['ir.config_parameter'].sudo().get_param(
+        api_key  = self.env['ir.config_parameter'].sudo().get_str(
             'advanced_sales_dashboard.ai_api_key', ''
         )
         provider = self.env.company.dashboard_ai_provider or 'gemini'
@@ -391,7 +450,7 @@ class SalesDashboard(models.AbstractModel):
     @api.model
     def ai_generate_item(self, prompt, keywords=''):
         """Ask AI to suggest item configuration based on keywords."""
-        api_key  = self.env['ir.config_parameter'].sudo().get_param(
+        api_key  = self.env['ir.config_parameter'].sudo().get_str(
             'advanced_sales_dashboard.ai_api_key', ''
         )
         provider = self.env.company.dashboard_ai_provider or 'gemini'
@@ -403,7 +462,7 @@ class SalesDashboard(models.AbstractModel):
     @api.model
     def ai_extract_chart_insights(self, item_id, chart_data):
         """Ask AI to analyse chart data and return plain-text insights."""
-        api_key  = self.env['ir.config_parameter'].sudo().get_param(
+        api_key  = self.env['ir.config_parameter'].sudo().get_str(
             'advanced_sales_dashboard.ai_api_key', ''
         )
         provider = self.env.company.dashboard_ai_provider or 'gemini'
@@ -411,6 +470,7 @@ class SalesDashboard(models.AbstractModel):
             return {'error': True, 'message': _('No AI API key configured.')}
 
         item   = self.env['dashboard.item'].browse(item_id)
+        item.check_access('read')
         prompt = (
             f"You are a business data analyst. Analyse the following dashboard chart data "
             f"for the metric '{item.name}' and provide 3 concise bullet-point insights. "
@@ -565,9 +625,9 @@ class SalesDashboard(models.AbstractModel):
             if prev_count else (100.0 if current_count else 0)
         )
 
-        all_quotes    = SaleOrder.search([])
-        confirmed     = SaleOrder.search([('state', 'in', ['sale', 'done'])])
-        conversion    = round(len(confirmed) / len(all_quotes) * 100, 2) if all_quotes else 0
+        all_quotes    = SaleOrder.search_count([])
+        confirmed     = SaleOrder.search_count([('state', 'in', ['sale'])])
+        conversion    = round(confirmed / all_quotes * 100, 2) if all_quotes else 0
 
         target          = self.env.company.monthly_sales_target or 1
         target_progress = min(round(current_revenue / target * 100, 1), 100) if target else 0
@@ -584,11 +644,11 @@ class SalesDashboard(models.AbstractModel):
         SaleOrder = self.env['sale.order']
         OrderLine = self.env['sale.order.line']
 
-        # Odoo 19: _read_group returns list-of-dicts keyed by field / aggregate expression
+        # _read_group returns a list of (group, aggregate) tuples
         groupby = 'date_order:day' if date_filter in ('today', 'week') else 'date_order:month'
-        revenue_trend_data = SaleOrder._read_group(domain, [groupby], ['amount_untaxed:sum'])
-        revenue_labels     = [str(r[groupby]) for r in revenue_trend_data]
-        revenue_dataset    = [r.get('amount_untaxed:sum', 0) or 0 for r in revenue_trend_data]
+        revenue_trend_data = SaleOrder._read_group(domain, [groupby], ['amount_untaxed:sum'], order=groupby)
+        revenue_labels     = [str(grp) for grp, __ in revenue_trend_data]
+        revenue_dataset    = [total or 0 for __, total in revenue_trend_data]
 
         line_domain = []
         for d in domain:
@@ -602,15 +662,14 @@ class SalesDashboard(models.AbstractModel):
             line_domain, ['product_id'], ['price_subtotal:sum'],
             order='price_subtotal:sum DESC', limit=10
         )
-        product_labels  = [r['product_id'].display_name if r['product_id'] else 'Unknown' for r in product_sales]
-        product_dataset = [r.get('price_subtotal:sum', 0) or 0 for r in product_sales]
+        product_labels  = [product.display_name if product else _('Unknown') for product, __ in product_sales]
+        product_dataset = [total or 0 for __, total in product_sales]
 
         partner_sales   = SaleOrder._read_group(domain, ['partner_id'], ['amount_untaxed:sum'])
         country_totals  = {}
-        for row in partner_sales:
-            partner = row['partner_id']
-            total   = row.get('amount_untaxed:sum', 0) or 0
-            cname   = partner.country_id.name if partner and partner.country_id else 'Unknown'
+        for partner, total in partner_sales:
+            total   = total or 0
+            cname   = partner.country_id.name if partner and partner.country_id else _('Unknown')
             country_totals[cname] = country_totals.get(cname, 0) + total
         sorted_c        = sorted(country_totals.items(), key=lambda x: x[1], reverse=True)[:5]
         country_labels  = [c[0] for c in sorted_c]
@@ -623,7 +682,6 @@ class SalesDashboard(models.AbstractModel):
         }
 
     def _get_top_performers(self, domain):
-        # Odoo 19: _read_group returns list-of-dicts keyed by field / aggregate expression
         SaleOrder    = self.env['sale.order']
         salespersons = SaleOrder._read_group(
             domain, ['user_id'], ['amount_untaxed:sum'],
@@ -635,14 +693,12 @@ class SalesDashboard(models.AbstractModel):
         )
         return {
             'salespersons': [
-                {'name': r['user_id'].name if r['user_id'] else 'None',
-                 'revenue': r.get('amount_untaxed:sum', 0) or 0}
-                for r in salespersons
+                {'name': user.name if user else _('None'), 'revenue': total or 0}
+                for user, total in salespersons
             ],
             'customers': [
-                {'name': r['partner_id'].name if r['partner_id'] else 'None',
-                 'revenue': r.get('amount_untaxed:sum', 0) or 0}
-                for r in customers
+                {'name': partner.name if partner else _('None'), 'revenue': total or 0}
+                for partner, total in customers
             ],
         }
 
@@ -660,8 +716,7 @@ class SalesDashboard(models.AbstractModel):
 
     @api.model
     def _cron_send_weekly_report(self):
-        data       = self.get_dashboard_data(date_filter='week')
-        date_range = f"Previous 7 Days ({fields.Date.context_today(self)})"
+        # The report computes its figures itself (see reports/dashboard_report.py)
         template   = self.env.ref(
             'advanced_sales_dashboard.email_template_advanced_sales_dashboard_weekly',
             raise_if_not_found=False
@@ -671,10 +726,10 @@ class SalesDashboard(models.AbstractModel):
         group_manager = self.env.ref('sales_team.group_sale_manager', raise_if_not_found=False)
         if not group_manager:
             return False
-        emails = ",".join(u.email for u in group_manager.users if u.email)
+        emails = ",".join(u.email for u in group_manager.all_user_ids if u.email)
         if not emails:
             return False
-        template.with_context(data=data, date_range=date_range).send_mail(
-            self.env.company.id, force_send=True, email_values={'email_to': emails}
+        template.send_mail(
+            self.env.company.id, force_send=False, email_values={'email_to': emails}
         )
         return True

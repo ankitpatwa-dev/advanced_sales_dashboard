@@ -1,0 +1,12 @@
+id,name,model_id,group_id/id,operation,domain
+access_advanced_sales_dashboard_user,Dashboard engine: dashboard users,advanced.sales.dashboard,advanced_sales_dashboard.group_dashboard_user,r,
+access_dashboard_board_user_read,Dashboards: users read own shared and predefined,dashboard.board,advanced_sales_dashboard.group_dashboard_user,r,"['|', '|', ('user_id', '=', user.id), ('shared_user_ids', 'in', user.id), ('is_predefined', '=', True)]"
+access_dashboard_board_user_own,Dashboards: users create and edit their own,dashboard.board,advanced_sales_dashboard.group_dashboard_user,cru,"[('user_id', '=', user.id)]"
+access_dashboard_board_manager,Dashboards: managers manage visible dashboards,dashboard.board,advanced_sales_dashboard.group_dashboard_manager,crud,"['|', '|', ('user_id', '=', user.id), ('shared_user_ids', 'in', user.id), ('is_predefined', '=', True)]"
+access_dashboard_board_admin,Dashboards: administrators manage all,dashboard.board,advanced_sales_dashboard.group_dashboard_admin,crud,
+access_dashboard_board_company,Dashboards: multi-company,dashboard.board,,crud,"[('company_id', 'in', company_ids + [False])]"
+access_dashboard_item_user_read,Dashboard tiles: users read tiles of visible dashboards,dashboard.item,advanced_sales_dashboard.group_dashboard_user,r,"['|', '|', ('board_id.user_id', '=', user.id), ('board_id.shared_user_ids', 'in', user.id), ('board_id.is_predefined', '=', True)]"
+access_dashboard_item_user_own,Dashboard tiles: users edit tiles of their own dashboards,dashboard.item,advanced_sales_dashboard.group_dashboard_user,cru,"[('board_id.user_id', '=', user.id)]"
+access_dashboard_item_manager,Dashboard tiles: managers manage tiles of visible dashboards,dashboard.item,advanced_sales_dashboard.group_dashboard_manager,crud,"['|', '|', ('board_id.user_id', '=', user.id), ('board_id.shared_user_ids', 'in', user.id), ('board_id.is_predefined', '=', True)]"
+access_dashboard_item_admin,Dashboard tiles: administrators manage all,dashboard.item,advanced_sales_dashboard.group_dashboard_admin,crud,
+access_dashboard_item_company,Dashboard tiles: multi-company,dashboard.item,,crud,"[('board_id.company_id', 'in', company_ids + [False])]"

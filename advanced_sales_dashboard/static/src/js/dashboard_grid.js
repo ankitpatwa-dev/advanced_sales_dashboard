@@ -1,57 +1,77 @@
-/** @odoo-module **/
 /**
  * DashboardGrid — GridStack-based layout manager
  * Handles drag/resize of tiles and saves positions to backend
  */
 
-import { Component, onMounted, onPatched, onWillUnmount, useRef } from "@odoo/owl";
+import { Component, onMounted, onPatched, onWillUnmount, signal, t, useOnChange, useProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { DashboardItem } from "./dashboard_item";
 
 export class DashboardGrid extends Component {
     static template = "advanced_sales_dashboard.Grid";
     static components = { DashboardItem };
-    static props = ["board", "editMode", "globalDateFilter", "globalDateStart", "globalDateEnd",
-        "refreshTrigger", "onEdit", "onDelete"];
+
+    props = useProps({
+        board: t.object(),
+        editMode: t.boolean(),
+        globalDateFilter: t.string().optional(""),
+        globalDateStart: t.string().optional(""),
+        globalDateEnd: t.string().optional(""),
+        refreshTrigger: t.number(),
+        onEdit: t.function(),
+        onDelete: t.function(),
+        onLayoutChange: t.function().optional(),
+    });
 
     setup() {
         this.orm = useService("orm");
-        this.gridRef = useRef("gridContainer");
+        this.gridRef = signal.ref();
         this.gsInstance = null;
         this._pendingBoardChange = false;
 
         onMounted(() => this._initGrid());
-
-        // onPatched fires AFTER OWL has finished updating the DOM.
-        // This is the correct place to tell GridStack about DOM changes.
+        // onPatched runs after Owl updated the DOM: the place to tell GridStack about it
         onPatched(() => this._onAfterPatch());
-
         onWillUnmount(() => this._destroyGrid());
+
+        // A different board: GridStack is rebuilt after the next patch
+        useOnChange(
+            () => [this.props.board.id],
+            () => {
+                this._pendingBoardChange = true;
+            },
+            { initialRun: false }
+        );
+        useOnChange(
+            () => [this.props.editMode],
+            (editMode) => this.gsInstance?.setStatic(!editMode),
+            { initialRun: false }
+        );
     }
 
     // =========================================================================
     // GridStack lifecycle
     // =========================================================================
     _initGrid() {
-        if (typeof GridStack === "undefined") {
-            console.warn("GridStack not loaded yet — retrying in 300ms");
-            setTimeout(() => this._initGrid(), 300);
+        const el = this.gridRef();
+        if (!el || typeof GridStack === "undefined") {
             return;
         }
-        const el = this.gridRef.el;
-        if (!el) return;
-
-        this.gsInstance = GridStack.init({
-            column: this.props.board.layout_cols || 12,
-            cellHeight: 80,
-            margin: 6,
-            animate: true,
-            handle: '.drag-handle',          // dedicated handle — avoids conflicting with card buttons
-            draggable: { cancel: 'button, input, textarea, select, .card-action-btn' },
-            resizable: { handles: 'e,se,s,sw,w' },
-            staticGrid: !this.props.editMode,
-        }, el);
-
+        this.gsInstance = GridStack.init(
+            {
+                column: this.props.board.layout_cols || 12,
+                cellHeight: 80,
+                margin: 6,
+                animate: true,
+                handle: ".drag-handle", // dedicated handle, so card buttons stay clickable
+                draggable: { cancel: "button, input, textarea, select, .card-action-btn" },
+                resizable: { handles: "e,se,s,sw,w" },
+                staticGrid: !this.props.editMode,
+                // one tile per row on phones
+                columnOpts: { breakpointForWindow: true, breakpoints: [{ w: 768, c: 1 }] },
+            },
+            el
+        );
         this.gsInstance.on("dragstop resizestop", () => this._saveLayout());
     }
 
@@ -62,67 +82,62 @@ export class DashboardGrid extends Component {
         }
     }
 
-    // =========================================================================
-    // Sync GridStack AFTER OWL patches the DOM
-    // =========================================================================
     _onAfterPatch() {
-        if (!this.gsInstance) return;
-
-        // If the board switched, fully re-initialise
+        if (!this.gsInstance) {
+            this._initGrid();
+            return;
+        }
         if (this._pendingBoardChange) {
             this._pendingBoardChange = false;
             this._destroyGrid();
             this._initGrid();
             return;
         }
-
-        // Toggle static / interactive mode
         this.gsInstance.setStatic(!this.props.editMode);
-
-        // Re-register any items OWL may have re-created during patching
-        const el = this.gridRef.el;
-        if (el) {
-            el.querySelectorAll('.grid-stack-item').forEach(itemEl => {
-                if (!itemEl.gridstackNode) {
-                    this.gsInstance.makeWidget(itemEl);
-                }
-            });
+        const el = this.gridRef();
+        if (!el) {
+            return;
         }
-    }
-
-    // =========================================================================
-    // Detect board change BEFORE OWL patches (flag only — no DOM work here)
-    // =========================================================================
-    onWillUpdateProps(nextProps) {
-        if (nextProps.board?.id !== this.props.board?.id) {
-            this._pendingBoardChange = true;
+        // Register tiles Owl added, forget the ones it removed
+        this.gsInstance.batchUpdate();
+        for (const itemEl of el.querySelectorAll(".grid-stack-item")) {
+            if (!itemEl.gridstackNode) {
+                this.gsInstance.makeWidget(itemEl);
+            }
         }
+        for (const node of [...this.gsInstance.engine.nodes]) {
+            if (!node.el?.isConnected) {
+                this.gsInstance.removeWidget(node.el, false, false);
+            }
+        }
+        this.gsInstance.batchUpdate(false);
     }
 
     // =========================================================================
     // Layout persistence
     // =========================================================================
     async _saveLayout() {
-        if (!this.gsInstance) return;
-        const nodes = this.gsInstance.engine.nodes;
-        const layout = nodes
-            .map(n => ({
+        // positions are only saved on the full grid (not the one-column phone layout)
+        if (!this.gsInstance || this.gsInstance.getColumn() !== (this.props.board.layout_cols || 12)) {
+            return;
+        }
+        const layout = this.gsInstance.engine.nodes
+            .map((n) => ({
                 id: parseInt(n.el?.dataset?.itemId || 0),
-                x: n.x, y: n.y, w: n.w, h: n.h,
+                x: n.x,
+                y: n.y,
+                w: n.w,
+                h: n.h,
             }))
-            .filter(l => l.id);
-        if (!layout.length) return;
+            .filter((l) => l.id);
+        if (!layout.length) {
+            return;
+        }
+        this.props.onLayoutChange?.(layout);
         try {
-            await this.orm.call(
-                "advanced.sales.dashboard", "save_layout",
-                [layout]
-            );
-        } catch (_) { }
+            await this.orm.call("advanced.sales.dashboard", "save_layout", [layout]);
+        } catch {
+            // Layout is cosmetic: a failed save is retried on the next move
+        }
     }
-
-    // =========================================================================
-    // Item edit / delete forwarded from child
-    // =========================================================================
-    onEditItem(itemId) { this.props.onEdit(itemId); }
-    onDeleteItem(itemId) { this.props.onDelete(itemId); }
 }

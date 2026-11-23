@@ -12,6 +12,7 @@
             <field name="sequence">1</field>
             <field name="description">High-level revenue, orders, and conversion KPIs.</field>
             <field name="user_id" ref="base.user_admin"/>
+            <field name="company_id" eval="False"/>
         </record>
 
         <!-- Revenue KPI -->
@@ -20,13 +21,13 @@
             <field name="name">Total Revenue</field>
             <field name="item_type">kpi</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done']),('company_id','in',[%MYCOMPANY])]</field>
+            <field name="domain">[('state','in',['sale']),('company_id','in',[%MYCOMPANY])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">amount_untaxed</field>
             <field name="measure_operator">sum</field>
             <field name="color_theme">primary</field>
-            <field name="icon">fa-dollar</field>
+            <field name="icon">attach_money</field>
             <field name="unit_type">monetary</field>
             <field name="has_target">True</field>
             <field name="target_value">100000</field>
@@ -43,13 +44,13 @@
             <field name="name">Total Orders</field>
             <field name="item_type">kpi</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">id</field>
             <field name="measure_operator">count</field>
             <field name="color_theme">info</field>
-            <field name="icon">fa-shopping-cart</field>
+            <field name="icon">shopping_cart</field>
             <field name="unit_type">number</field>
             <field name="compare_period">True</field>
             <field name="grid_x">3</field><field name="grid_y">0</field>
@@ -63,13 +64,13 @@
             <field name="name">Average Order Value</field>
             <field name="item_type">kpi</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">amount_untaxed</field>
             <field name="measure_operator">avg</field>
             <field name="color_theme">success</field>
-            <field name="icon">fa-line-chart</field>
+            <field name="icon">show_chart</field>
             <field name="unit_type">monetary</field>
             <field name="grid_x">6</field><field name="grid_y">0</field>
             <field name="grid_w">3</field><field name="grid_h">2</field>
@@ -82,7 +83,7 @@
             <field name="name">Monthly Target Progress</field>
             <field name="item_type">gauge</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">amount_untaxed</field>
@@ -91,7 +92,7 @@
             <field name="target_value">100000</field>
             <field name="target_label">Monthly Target</field>
             <field name="color_theme">warning</field>
-            <field name="icon">fa-bullseye</field>
+            <field name="icon">crisis_alert</field>
             <field name="grid_x">9</field><field name="grid_y">0</field>
             <field name="grid_w">3</field><field name="grid_h">2</field>
             <field name="sequence">4</field>
@@ -103,7 +104,7 @@
             <field name="name">Revenue Trend</field>
             <field name="item_type">chart</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">year</field>
             <field name="measure_field">amount_untaxed</field>
@@ -125,6 +126,7 @@
             <field name="item_type">chart</field>
             <field name="model_name">sale.order.line</field>
             <field name="domain">[]</field>
+            <field name="filter_date_field">order_id.date_order</field>
             <field name="measure_field">price_subtotal</field>
             <field name="measure_operator">sum</field>
             <field name="group_by_field">product_id</field>
@@ -142,7 +144,7 @@
             <field name="name">Recent Orders</field>
             <field name="item_type">list</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="list_fields">["name","partner_id","amount_total","state","date_order"]</field>
@@ -165,6 +167,7 @@
             <field name="sequence">2</field>
             <field name="description">Salesperson and team-level performance metrics.</field>
             <field name="user_id" ref="base.user_admin"/>
+            <field name="company_id" eval="False"/>
         </record>
 
         <record id="item_team_my_revenue" model="dashboard.item">
@@ -172,13 +175,13 @@
             <field name="name">My Revenue</field>
             <field name="item_type">kpi</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done']),('user_id','=',%UID)]</field>
+            <field name="domain">[('state','in',['sale']),('user_id','=',%UID)]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">amount_untaxed</field>
             <field name="measure_operator">sum</field>
             <field name="color_theme">purple</field>
-            <field name="icon">fa-user</field>
+            <field name="icon">person</field>
             <field name="unit_type">monetary</field>
             <field name="number_system">abbreviated</field>
             <field name="grid_x">0</field><field name="grid_y">0</field>
@@ -191,7 +194,7 @@
             <field name="name">Revenue by Salesperson</field>
             <field name="item_type">chart</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">amount_untaxed</field>
@@ -210,7 +213,7 @@
             <field name="name">Revenue by Customer</field>
             <field name="item_type">chart</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">month</field>
             <field name="measure_field">amount_untaxed</field>
@@ -234,6 +237,7 @@
             <field name="sequence">3</field>
             <field name="description">High-level executive KPIs across company.</field>
             <field name="user_id" ref="base.user_admin"/>
+            <field name="company_id" eval="False"/>
         </record>
 
         <record id="item_exec_revenue_ytd" model="dashboard.item">
@@ -241,13 +245,13 @@
             <field name="name">Revenue YTD</field>
             <field name="item_type">kpi</field>
             <field name="model_name">sale.order</field>
-            <field name="domain">[('state','in',['sale','done'])]</field>
+            <field name="domain">[('state','in',['sale'])]</field>
             <field name="filter_date_field">date_order</field>
             <field name="date_filter">year</field>
             <field name="measure_field">amount_untaxed</field>
             <field name="measure_operator">sum</field>
             <field name="color_theme">primary</field>
-            <field name="icon">fa-trophy</field>
+            <field name="icon">trophy</field>
             <field name="unit_type">monetary</field>
             <field name="number_system">abbreviated</field>
             <field name="compare_period">True</field>
@@ -262,7 +266,7 @@
             <field name="item_type">todo</field>
             <field name="todo_items">[{"text": "Review Q1 performance report", "done": false}, {"text": "Approve Q2 sales targets", "done": false}, {"text": "Schedule team meeting", "done": false}]</field>
             <field name="color_theme">warning</field>
-            <field name="icon">fa-check-square</field>
+            <field name="icon">checklist</field>
             <field name="grid_x">8</field><field name="grid_y">0</field>
             <field name="grid_w">4</field><field name="grid_h">4</field>
             <field name="sequence">4</field>

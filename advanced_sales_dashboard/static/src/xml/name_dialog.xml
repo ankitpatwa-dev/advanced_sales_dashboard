@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="advanced_sales_dashboard.NameDialog">
+    <Dialog title="this.props.title" size="'md'">
+        <input type="text" class="form-control o_asd_name_input"
+               t-att-value="this.name()"
+               t-att-placeholder="this.placeholder"
+               t-on-input="this.onInput"
+               t-on-keydown="this.onKeydown"
+               t-ref="this.inputRef"/>
+        <t t-set-slot="footer">
+            <button class="btn btn-primary o_asd_name_save" t-on-click="this.save"
+                    t-att-disabled="!this.name().trim()">Save</button>
+            <button class="btn btn-secondary" t-on-click="() => this.props.close()">Cancel</button>
+        </t>
+    </Dialog>
+</t>
+
+</templates>

@@ -30,11 +30,11 @@
                 <sheet>
                     <div class="oe_button_box" name="button_box">
                         <button name="action_open_dashboard" type="object"
-                                class="oe_stat_button" icon="fa-dashboard">
+                                class="oe_stat_button" icon="speed">
                             <span>Open Dashboard</span>
                         </button>
                         <button name="action_duplicate" type="object"
-                                class="oe_stat_button" icon="fa-copy">
+                                class="oe_stat_button" icon="content_copy">
                             <span>Duplicate</span>
                         </button>
                     </div>
@@ -82,6 +82,25 @@
                     </notebook>
                 </sheet>
             </form>
+        </field>
+    </record>
+
+    <record id="view_dashboard_board_search" model="ir.ui.view">
+        <field name="name">dashboard.board.search</field>
+        <field name="model">dashboard.board</field>
+        <field name="arch" type="xml">
+            <search string="Dashboards">
+                <field name="name"/>
+                <field name="user_id"/>
+                <filter name="my_boards" string="My Dashboards" domain="[('user_id', '=', uid)]"/>
+                <filter name="shared" string="Shared With Me" domain="[('shared_user_ids', 'in', uid)]"/>
+                <filter name="predefined" string="Predefined" domain="[('is_predefined', '=', True)]"/>
+                <separator/>
+                <filter name="inactive" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_owner" string="Owner" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
         </field>
     </record>
 

@@ -1,9 +1,9 @@
-/** @odoo-module **/
 /**
  * ItemConfigurator — slide-in panel for creating/editing dashboard tiles
  */
 
-import { Component, useState, onWillStart } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
+import { Component, onWillStart, proxy, t, useOnChange, useProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 
 const ITEM_TYPES  = [
@@ -79,6 +79,13 @@ const UNIT_TYPES = [
     { value: "custom",     label: "Custom" },
 ];
 
+// A few common Material Symbols names offered as one-click choices
+const ICON_CHOICES = [
+    "bar_chart", "show_chart", "pie_chart", "attach_money", "payments", "shopping_cart",
+    "person", "group", "trophy", "crisis_alert", "speed", "checklist", "inventory_2",
+    "local_shipping", "public", "star",
+];
+
 const DEFAULT_ITEM = {
     name:             "New Tile",
     item_type:        "kpi",
@@ -102,7 +109,7 @@ const DEFAULT_ITEM = {
     fill_area:        true,
     smooth_line:      true,
     color_theme:      "primary",
-    icon:             "fa-bar-chart",
+    icon:             "bar_chart",
     unit_type:        "number",
     custom_unit:      "",
     currency_id:      false,
@@ -121,85 +128,85 @@ const DEFAULT_ITEM = {
 };
 
 export class ItemConfigurator extends Component {
-    static template  = "advanced_sales_dashboard.ItemConfigurator";
-    static props     = ["open", "boardId", "itemId", "onSave", "onClose", "onDelete"];
+    static template = "advanced_sales_dashboard.ItemConfigurator";
+
+    props = useProps({
+        open: t.boolean(),
+        boardId: t.any().optional(),
+        itemId: t.any().optional(),
+        onSave: t.function(),
+        onClose: t.function(),
+        onDelete: t.function(),
+        canDelete: t.boolean().optional(false),
+    });
 
     setup() {
-        this.orm       = useService("orm");
+        this.orm = useService("orm");
         this.notification = useService("notification");
 
-        this.itemTypes    = ITEM_TYPES;
-        this.chartTypes   = CHART_TYPES;
-        this.dateFilters  = DATE_FILTERS;
-        this.measureOps   = MEASURE_OPS;
-        this.colors       = COLORS;
-        this.palettes     = PALETTES;
+        this.itemTypes = ITEM_TYPES;
+        this.chartTypes = CHART_TYPES;
+        this.dateFilters = DATE_FILTERS;
+        this.measureOps = MEASURE_OPS;
+        this.colors = COLORS;
+        this.palettes = PALETTES;
         this.numberSystems = NUMBER_SYSTEMS;
-        this.unitTypes    = UNIT_TYPES;
+        this.unitTypes = UNIT_TYPES;
+        this.iconChoices = ICON_CHOICES;
 
-        this.state = useState({
-            form:     { ...DEFAULT_ITEM },
-            saving:   false,
+        this.state = proxy({
+            form: { ...DEFAULT_ITEM },
+            saving: false,
             modelFields: [],
-            currencies:  [],
+            currencies: [],
         });
 
-        onWillStart(async () => {
-            await this._loadMeta();
-            if (this.props.itemId) {
-                await this._loadItem();
-            }
-        });
-    }
+        onWillStart(() => this._loadMeta());
 
-    async onWillUpdateProps(nextProps) {
-        if (nextProps.itemId !== this.props.itemId) {
-            if (nextProps.itemId) {
-                await this._loadItem(nextProps.itemId);
-            } else {
-                this.state.form = { ...DEFAULT_ITEM };
+        // (Re)load the form each time the panel opens or targets another tile
+        useOnChange(
+            () => [this.props.open, this.props.itemId],
+            (open, itemId) => {
+                if (!open) {
+                    return;
+                }
+                if (itemId) {
+                    this._loadItem(itemId);
+                } else {
+                    this.state.form = { ...DEFAULT_ITEM };
+                }
             }
-        }
+        );
     }
 
     async _loadMeta() {
         try {
-            const filters = await this.orm.call(
-                "advanced.sales.dashboard", "get_available_filters", []
-            );
+            const filters = await this.orm.call("advanced.sales.dashboard", "get_available_filters", []);
             this.state.currencies = filters.currencies || [];
-        } catch (_) {}
+        } catch {
+            this.state.currencies = [];
+        }
     }
 
-    async _loadItem(idOverride) {
-        const id = idOverride || this.props.itemId;
-        if (!id) return;
+    async _loadItem(id) {
         try {
-            const item = await this.orm.read("dashboard.item", [id], Object.keys(DEFAULT_ITEM));
-            if (item?.[0]) {
-                const rec = item[0];
-                // Flatten many2one
-                if (Array.isArray(rec.currency_id)) rec.currency_id = rec.currency_id[0];
+            const [rec] = await this.orm.read("dashboard.item", [id], Object.keys(DEFAULT_ITEM));
+            if (rec && id === this.props.itemId) {
+                if (Array.isArray(rec.currency_id)) {
+                    rec.currency_id = rec.currency_id[0];
+                }
+                for (const key of ["date_start", "date_end"]) {
+                    rec[key] = rec[key] || "";
+                }
                 this.state.form = { ...DEFAULT_ITEM, ...rec };
             }
-        } catch (_) {}
+        } catch (e) {
+            this.notification.add(e?.data?.message || _t("Could not load the tile."), { type: "danger" });
+        }
     }
 
-    async _loadModelFields() {
-        const model = this.state.form.model_name;
-        if (!model) return;
-        try {
-            const res = await this.orm.call(
-                "advanced.sales.dashboard", "get_model_fields",
-                [model]
-            );
-            this.state.modelFields = Array.isArray(res) ? res : [];
-        } catch (_) {}
-    }
-
-    onModelChange(evt) {
-        this.state.form.model_name = evt.target.value;
-        this._loadModelFields();
+    onModelChange(ev) {
+        this.state.form.model_name = ev.target.value.trim();
     }
 
     // =========================================================================
@@ -208,47 +215,95 @@ export class ItemConfigurator extends Component {
     async save() {
         this.state.saving = true;
         try {
-            const form  = this.state.form;
-            const vals  = { ...form };
-            if (vals.currency_id === "") vals.currency_id = false;
-            if (vals.date_start === "") vals.date_start = false;
-            if (vals.date_end === "") vals.date_end = false;
+            const vals = { ...this.state.form };
+            delete vals.id;
+            vals.currency_id = vals.currency_id ? Number(vals.currency_id) : false;
+            vals.date_start = vals.date_start || false;
+            vals.date_end = vals.date_end || false;
+            vals.record_limit = Number(vals.record_limit) || 10;
+            vals.target_value = Number(vals.target_value) || 0;
+            vals.grid_w = Math.min(Math.max(Number(vals.grid_w) || 4, 1), 12);
+            vals.grid_h = Math.min(Math.max(Number(vals.grid_h) || 3, 1), 20);
 
             if (this.props.itemId) {
-                await this.orm.call("dashboard.item", "write", [[this.props.itemId], vals]);
+                await this.orm.write("dashboard.item", [this.props.itemId], vals);
             } else {
                 vals.board_id = this.props.boardId;
-                await this.orm.call("dashboard.item", "create", [vals]);
+                await this.orm.create("dashboard.item", [vals]);
             }
-            this.notification.add("Tile saved!", { type: "success" });
-            this.props.onSave();
+            this.notification.add(_t("Tile saved!"), { type: "success" });
+            await this.props.onSave();
         } catch (e) {
-            this.notification.add(e?.data?.message || "Save failed", { type: "danger" });
+            this.notification.add(e?.data?.message || _t("Save failed"), { type: "danger" });
         } finally {
             this.state.saving = false;
         }
     }
 
-    async deleteItem() {
-        if (!this.props.itemId) return;
-        if (!window.confirm("Delete this tile?")) return;
-        await this.orm.call("dashboard.item", "unlink", [[this.props.itemId]]);
-        this.notification.add("Tile deleted", { type: "info" });
-        this.props.onDelete();
+    deleteItem() {
+        if (this.props.itemId) {
+            this.props.onDelete(this.props.itemId);
+        }
     }
 
-    set(key, evt)     { this.state.form[key] = evt.target.value; }
-    setCheck(key, evt){ this.state.form[key] = evt.target.checked; }
-    setNum(key, evt)  { this.state.form[key] = Number(evt.target.value); }
-    setColor(val)     { this.state.form.color_theme = val; }
-    close()           { this.props.onClose(); }
+    set(key, ev) {
+        this.state.form[key] = ev.target.value;
+    }
 
-    get isNew() { return !this.props.itemId; }
-    get itemType() { return this.state.form.item_type; }
-    get isChart()  { return this.itemType === "chart"; }
-    get isKPIOrGauge() { return ["kpi","gauge"].includes(this.itemType); }
-    get isData()   { return !["todo","note"].includes(this.itemType); }
-    get isCustomDate() { return this.state.form.date_filter === "custom"; }
-    get isCustomUnit() { return this.state.form.unit_type === "custom"; }
-    get isMonetary()   { return this.state.form.unit_type === "monetary"; }
+    setCheck(key, ev) {
+        this.state.form[key] = ev.target.checked;
+    }
+
+    setNum(key, ev) {
+        this.state.form[key] = Number(ev.target.value);
+    }
+
+    setColor(val) {
+        this.state.form.color_theme = val;
+    }
+
+    setIcon(val) {
+        this.state.form.icon = val;
+    }
+
+    close() {
+        this.props.onClose();
+    }
+
+    get isNew() {
+        return !this.props.itemId;
+    }
+
+    get itemType() {
+        return this.state.form.item_type;
+    }
+
+    get isChart() {
+        return this.itemType === "chart";
+    }
+
+    get isKPIOrGauge() {
+        return ["kpi", "gauge"].includes(this.itemType);
+    }
+
+    get isData() {
+        return !["todo", "note"].includes(this.itemType);
+    }
+
+    get isCustomDate() {
+        return this.state.form.date_filter === "custom";
+    }
+
+    get isCustomUnit() {
+        return this.state.form.unit_type === "custom";
+    }
+
+    get isMonetary() {
+        return this.state.form.unit_type === "monetary";
+    }
+
+    get previewIcon() {
+        const icon = (this.state.form.icon || "").trim();
+        return icon && !icon.startsWith("fa") ? icon : "bar_chart";
+    }
 }

@@ -1,20 +1,28 @@
-/** @odoo-module **/
 /**
- * Download utilities — CSV, Excel (SheetJS), PDF (jsPDF), PNG (html2canvas)
+ * Download utilities — CSV, Excel (SheetJS), PDF (jsPDF + autoTable).
+ * SheetJS and jsPDF are vendored in static/lib and loaded on demand
+ * (bundle advanced_sales_dashboard.export_lib) before Excel / PDF exports.
  */
 
 /**
  * Main entry point called by DashboardItem
  * @param {Object} config - item config
  * @param {Object} data   - fetched data
- * @param {string} format - "csv" | "excel" | "pdf" | "png"
+ * @param {string} format - "csv" | "excel" | "pdf"
+ * @returns {boolean} false when there is nothing to export
  */
 export function downloadItem(config, data, format) {
-    const filename = (config.name || "dashboard_item").replace(/\s+/g, "_");
-
-    if (format === "csv")   { _downloadCSV(config, data, filename);   return; }
-    if (format === "excel") { _downloadExcel(config, data, filename);  return; }
-    if (format === "pdf")   { _downloadPDF(config, data, filename);    return; }
+    const filename = (config.name || "dashboard_item").replace(/[\s/\\]+/g, "_");
+    if (format === "csv") {
+        return _downloadCSV(config, data, filename);
+    }
+    if (format === "excel") {
+        return _downloadExcel(config, data, filename);
+    }
+    if (format === "pdf") {
+        return _downloadPDF(config, data, filename);
+    }
+    return false;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -22,7 +30,9 @@ export function downloadItem(config, data, format) {
 // ──────────────────────────────────────────────────────────────────────────
 function _downloadCSV(config, data, filename) {
     const rows = _getRows(config, data);
-    if (!rows.length) { alert("No data to export."); return; }
+    if (!rows.length) {
+        return false;
+    }
 
     const header = Object.keys(rows[0]);
     const csv    = [
@@ -30,7 +40,9 @@ function _downloadCSV(config, data, filename) {
         ...rows.map(r => header.map(h => _csvCell(r[h])).join(","))
     ].join("\n");
 
-    _downloadBlob(csv, `${filename}.csv`, "text/csv");
+    // BOM so that Excel opens UTF-8 files with the right characters
+    _downloadBlob("\ufeff" + csv, `${filename}.csv`, "text/csv;charset=utf-8");
+    return true;
 }
 
 function _csvCell(val) {
@@ -45,28 +57,25 @@ function _csvCell(val) {
 // Excel via SheetJS (XLSX)
 // ──────────────────────────────────────────────────────────────────────────
 function _downloadExcel(config, data, filename) {
-    if (typeof XLSX === "undefined") {
-        alert("SheetJS (XLSX) not loaded. Add it to the asset bundle.");
-        return;
-    }
     const rows = _getRows(config, data);
-    if (!rows.length) { alert("No data to export."); return; }
+    if (!rows.length) {
+        return false;
+    }
 
     const wb  = XLSX.utils.book_new();
     const ws  = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, config.name || "Data");
+    // Sheet names: 31 characters at most, no []:*?/\\
+    const sheetName = (config.name || "Data").replace(/[[\]:*?/\\]/g, " ").slice(0, 31) || "Data";
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
     XLSX.writeFile(wb, `${filename}.xlsx`);
+    return true;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
 // PDF via jsPDF + autoTable
 // ──────────────────────────────────────────────────────────────────────────
 function _downloadPDF(config, data, filename) {
-    if (typeof jspdf === "undefined" && typeof window.jspdf === "undefined") {
-        alert("jsPDF not loaded.");
-        return;
-    }
-    const jsPDF  = (window.jspdf?.jsPDF) || window.jsPDF;
+    const jsPDF  = window.jspdf?.jsPDF || window.jsPDF;
     const doc    = new jsPDF({ orientation: "landscape", unit: "mm" });
 
     doc.setFontSize(14);
@@ -88,6 +97,7 @@ function _downloadPDF(config, data, filename) {
     }
 
     doc.save(`${filename}.pdf`);
+    return true;
 }
 
 // ──────────────────────────────────────────────────────────────────────────

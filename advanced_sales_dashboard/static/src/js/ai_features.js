@@ -1,46 +1,58 @@
-/** @odoo-module **/
 /**
- * AI Features — dialog for AI dashboard generation, item generation, and chart insights
+ * AI Features — dialog for AI dashboard / tile suggestions, and the date range filter
  */
 
-import { Component, useState } from "@odoo/owl";
+import { _t } from "@web/core/l10n/translation";
+import { Component, proxy, t, useOnChange, useProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 
 export class AIDialog extends Component {
     static template = "advanced_sales_dashboard.AIDialog";
-    static props    = ["open", "mode", "boardId", "onClose", "onApply"];
+
+    props = useProps({
+        open: t.boolean(),
+        mode: t.string(),
+        boardId: t.any().optional(),
+        onClose: t.function(),
+        onApply: t.function(),
+    });
 
     setup() {
         this.orm = useService("orm");
-        this.state = useState({
-            prompt:   "",
+        this.state = proxy({
+            prompt: "",
             keywords: "",
-            loading:  false,
-            result:   null,
-            error:    null,
+            loading: false,
+            result: null,
+            error: null,
         });
     }
 
     async sendPrompt() {
         const prompt = this.state.prompt.trim();
-        if (!prompt) return;
+        if (!prompt) {
+            return;
+        }
         this.state.loading = true;
-        this.state.result  = null;
-        this.state.error   = null;
+        this.state.result = null;
+        this.state.error = null;
         try {
             let res;
             if (this.props.mode === "dashboard") {
                 res = await this.orm.call("advanced.sales.dashboard", "ai_generate_dashboard", [prompt]);
             } else {
-                res = await this.orm.call("advanced.sales.dashboard", "ai_generate_item", [prompt, this.state.keywords]);
+                res = await this.orm.call("advanced.sales.dashboard", "ai_generate_item", [
+                    prompt,
+                    this.state.keywords,
+                ]);
             }
             if (res.error) {
-                this.state.error = res.message || "AI error";
+                this.state.error = res.message || _t("AI error");
             } else {
-                this.state.result = res.text || "No response";
+                this.state.result = res.text || _t("No response");
             }
         } catch (e) {
-            this.state.error = e?.data?.message || e?.message || "Request failed";
+            this.state.error = e?.data?.message || e?.message || _t("Request failed");
         } finally {
             this.state.loading = false;
         }
@@ -52,77 +64,89 @@ export class AIDialog extends Component {
     }
 
     close() {
-        this.state.prompt   = "";
+        this.state.prompt = "";
         this.state.keywords = "";
-        this.state.result   = null;
-        this.state.error    = null;
-        this.state.loading  = false;
+        this.state.result = null;
+        this.state.error = null;
+        this.state.loading = false;
         this.props.onClose();
     }
 
     get modeLabel() {
         return this.props.mode === "dashboard"
-            ? "Generate Complete Dashboard with AI"
-            : "Generate Dashboard Item with AI";
+            ? _t("Generate Complete Dashboard with AI")
+            : _t("Generate Dashboard Item with AI");
     }
 
     get modeSubtitle() {
         return this.props.mode === "dashboard"
-            ? "Describe the dashboard you want. AI will suggest tiles and layout."
-            : "Describe the metric or insight you want to visualise.";
+            ? _t("Describe the dashboard you want. AI will suggest tiles and layout.")
+            : _t("Describe the metric or insight you want to visualise.");
     }
 
     get promptPlaceholder() {
         return this.props.mode === "dashboard"
-            ? 'e.g. "Sales executive dashboard with monthly revenue, top 5 products, and regional breakdown"'
-            : 'e.g. "Bar chart showing top 10 customers by revenue this quarter"';
+            ? _t('e.g. "Sales executive dashboard with monthly revenue, top 5 products, and regional breakdown"')
+            : _t('e.g. "Bar chart showing top 10 customers by revenue this quarter"');
     }
 }
 
 /**
- * DateRangeFilter — date picker bar for the dashboard header
+ * DateRangeFilter — period selector for the dashboard sidebar
  */
 export class DateRangeFilter extends Component {
     static template = "advanced_sales_dashboard.DateRangeFilter";
-    static props    = ["value", "dateStart", "dateEnd", "onChange"];
+
+    props = useProps({
+        value: t.string().optional(""),
+        dateStart: t.string().optional(""),
+        dateEnd: t.string().optional(""),
+        onChange: t.function(),
+    });
 
     setup() {
-        this.state = useState({
-            filter: this.props.value || "",
-            start:  this.props.dateStart || "",
-            end:    this.props.dateEnd   || "",
-        });
+        this.state = proxy({ filter: "", start: "", end: "" });
+        useOnChange(
+            () => [this.props.value, this.props.dateStart, this.props.dateEnd],
+            (value, start, end) => Object.assign(this.state, { filter: value || "", start: start || "", end: end || "" })
+        );
         this.options = [
-            { value: "",        label: "Per-Item" },
-            { value: "today",   label: "Today" },
-            { value: "week",    label: "This Week" },
-            { value: "month",   label: "This Month" },
-            { value: "quarter", label: "This Quarter" },
-            { value: "year",    label: "This Year" },
-            { value: "custom",  label: "Custom..." },
+            { value: "", label: _t("Per-Item") },
+            { value: "today", label: _t("Today") },
+            { value: "week", label: _t("Last 7 Days") },
+            { value: "month", label: _t("This Month") },
+            { value: "quarter", label: _t("This Quarter") },
+            { value: "year", label: _t("This Year") },
+            { value: "custom", label: _t("Custom...") },
         ];
     }
 
-    onFilterChange(evt) {
-        this.state.filter = evt.target.value;
+    onFilterChange(ev) {
+        this.state.filter = ev.target.value;
         if (this.state.filter !== "custom") {
             this._emit();
         }
     }
 
-    onStartChange(evt) {
-        this.state.start = evt.target.value;
+    onStartChange(ev) {
+        this.state.start = ev.target.value;
         this._emit();
     }
 
-    onEndChange(evt) {
-        this.state.end = evt.target.value;
+    onEndChange(ev) {
+        this.state.end = ev.target.value;
         this._emit();
     }
 
     _emit() {
-        this.props.onChange(this.state.filter, this.state.start, this.state.end);
+        const { filter, start, end } = this.state;
+        if (filter === "custom" && !start && !end) {
+            return;
+        }
+        this.props.onChange(filter, filter === "custom" ? start : "", filter === "custom" ? end : "");
     }
 
-    get isCustom() { return this.state.filter === "custom"; }
+    get isCustom() {
+        return this.state.filter === "custom";
+    }
 }

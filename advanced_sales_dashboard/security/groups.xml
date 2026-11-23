@@ -13,7 +13,7 @@
             <field name="sequence">100</field>
         </record>
 
-        <!-- Privilege — the Odoo 19 intermediary between ir.module.category and res.groups -->
+        <!-- Privilege: groups the three levels in the user form -->
         <record id="privilege_advanced_sales_dashboard" model="res.groups.privilege">
             <field name="name">Advanced Sales Dashboard</field>
             <field name="category_id" ref="module_category_dashboard"/>
@@ -42,6 +42,7 @@
             <field name="privilege_id" ref="privilege_advanced_sales_dashboard"/>
             <field name="implied_ids" eval="[(4, ref('group_dashboard_manager'))]"/>
             <field name="comment">Full dashboard access including AI API configuration and predefined dashboard management.</field>
+            <field name="user_ids" eval="[(4, ref('base.user_root')), (4, ref('base.user_admin'))]"/>
         </record>
 
     </data>

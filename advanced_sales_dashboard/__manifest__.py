@@ -1,10 +1,10 @@
 {
     'name': 'Advanced Sales Dashboard (AI Powered)',
-    'version': '19.0.2.0.1',
+    'version': '20.0.2.0.1',
     'category': 'Sales/Sales',
     'summary': 'Next-gen analytics: Real-time dynamic tiles, GridStack drag-and-drop layout, Gemini/OpenAI automated insights, and extensive export options.',
     'description': """
-        Transform your Odoo 19 experience with the Advanced Sales Dashboard!
+        Transform your Odoo 20 experience with the Advanced Sales Dashboard!
         
         This module introduces a highly interactive, real-time analytics interface designed to deliver extreme flexibility. Monitor your business with a premium, drag-and-drop dashboard powered by AI.
 
@@ -42,7 +42,7 @@
     'data': [
         # Security FIRST
         'security/groups.xml',
-        'security/ir.model.access.csv',
+        'security/ir.access.csv',
         # Views
         'views/dashboard_views.xml',
         'views/dashboard_board_views.xml',
@@ -56,31 +56,24 @@
     ],
     'assets': {
         'web.assets_backend': [
-            # ── External CDN libraries ────────────────────────────────
-            # Chart.js
-            'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
-            # GridStack (drag-resize tile layout)
-            'https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.min.js',
-            'https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css',
-            # SheetJS (Excel export)
-            'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
-            # jsPDF + autoTable (PDF export)
-            'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',
-            'https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.1/dist/jspdf.plugin.autotable.min.js',
-            # ── Styles ───────────────────────────────────────────────
             'advanced_sales_dashboard/static/src/scss/dashboard.scss',
-            # ── OWL Components (JS) ──────────────────────────────────
-            'advanced_sales_dashboard/static/src/js/download_utils.js',
-            'advanced_sales_dashboard/static/src/js/ai_features.js',
-            'advanced_sales_dashboard/static/src/js/item_configurator.js',
-            'advanced_sales_dashboard/static/src/js/dashboard_item.js',
-            'advanced_sales_dashboard/static/src/js/dashboard_grid.js',
-            'advanced_sales_dashboard/static/src/js/dashboard_app.js',
-            # ── OWL Templates (XML) ──────────────────────────────────
-            'advanced_sales_dashboard/static/src/xml/dashboard.xml',
-            'advanced_sales_dashboard/static/src/xml/dashboard_item.xml',
-            'advanced_sales_dashboard/static/src/xml/item_configurator.xml',
-            'advanced_sales_dashboard/static/src/xml/ai_dialog.xml',
+            'advanced_sales_dashboard/static/src/js/*.js',
+            'advanced_sales_dashboard/static/src/xml/*.xml',
+        ],
+        'web.assets_tests': [
+            'advanced_sales_dashboard/static/tests/tours/*.js',
+        ],
+        # Loaded on demand (loadBundle) when the dashboard opens.
+        # Chart.js comes from Odoo itself (web.chartjs_lib).
+        'advanced_sales_dashboard.gridstack_lib': [
+            'advanced_sales_dashboard/static/lib/gridstack/gridstack.css',
+            'advanced_sales_dashboard/static/lib/gridstack/gridstack-all.js',
+        ],
+        # Loaded on demand when a tile is exported to Excel or PDF.
+        'advanced_sales_dashboard.export_lib': [
+            'advanced_sales_dashboard/static/lib/xlsx/xlsx.js',
+            'advanced_sales_dashboard/static/lib/jspdf/jspdf.umd.js',
+            'advanced_sales_dashboard/static/lib/jspdf/jspdf.plugin.autotable.js',
         ],
     },
     'installable': True,

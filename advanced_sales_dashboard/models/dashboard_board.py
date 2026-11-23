@@ -66,12 +66,17 @@ class DashboardBoard(models.Model):
     # ORM Overrides
     # -----------------------------------------------------------------------
     def copy(self, default=None):
+        self.ensure_one()
         default = dict(default or {})
-        default.setdefault('name', _('%s (Copy)') % self.name)
+        default.setdefault('name', _('%s (Copy)', self.name))
         default.setdefault('is_predefined', False)
+        # The copy belongs to the user who makes it (a copy of a predefined or
+        # shared dashboard must not stay owned by its original author).
+        default.setdefault('user_id', self.env.uid)
+        default.setdefault('shared_user_ids', [])
         board = super().copy(default)
         for item in self.item_ids:
-            item.copy({'board_id': board.id})
+            item.copy({'board_id': board.id, 'name': item.name})
         return board
 
     # -----------------------------------------------------------------------
@@ -106,6 +111,9 @@ class DashboardBoard(models.Model):
             'refresh_interval': self.refresh_interval,
             'is_predefined': self.is_predefined,
             'is_favorite': self.is_favorite,
+            'is_owner': self.user_id == self.env.user,
+            'can_edit': self.has_access('write'),
+            'can_delete': self.has_access('unlink'),
             'item_ids': [item.get_item_config() for item in self.item_ids.sorted('sequence')],
         }
 
@@ -136,7 +144,9 @@ class DashboardBoard(models.Model):
         try:
             data = json.loads(json_str)
         except (json.JSONDecodeError, Exception) as e:
-            raise UserError(_('Invalid dashboard JSON: %s') % str(e))
+            raise UserError(_('Invalid dashboard JSON: %s', e))
+        if not isinstance(data, dict):
+            raise UserError(_('Invalid dashboard JSON: an object is expected.'))
 
         board = self.create({
             'name': name or data.get('name', _('Imported Dashboard')),
@@ -146,19 +156,26 @@ class DashboardBoard(models.Model):
             'refresh_interval': data.get('refresh_interval', 30),
         })
 
-        for item_data in data.get('items', []):
-            item_data = dict(item_data)   # shallow copy
+        Item = self.env['dashboard.item']
+        ignored = {'id', 'board_id', 'currency_id', 'ai_insights'}
+        for raw in data.get('items', []):
+            if not isinstance(raw, dict):
+                continue
+            # keep only real, writable item fields (exports also carry display-only keys)
+            item_data = {
+                key: value for key, value in raw.items()
+                if key in Item._fields and key not in ignored and not Item._fields[key].compute
+            }
             item_data['board_id'] = board.id
-            item_data.pop('id', None)
             # Restore currency by name
-            currency_name = item_data.pop('currency_name', None)
+            currency_name = raw.get('currency_name')
             if currency_name:
                 currency = self.env['res.currency'].search(
                     [('name', '=', currency_name)], limit=1
                 )
                 if currency:
                     item_data['currency_id'] = currency.id
-            self.env['dashboard.item'].create(item_data)
+            Item.create(item_data)
 
         return board
 
@@ -184,6 +201,7 @@ class DashboardBoard(models.Model):
                 'is_favorite': b.is_favorite,
                 'item_count': b.item_count,
                 'is_owner': b.user_id.id == uid,
+                'can_edit': b.has_access('write'),
             }
             for b in boards
         ]

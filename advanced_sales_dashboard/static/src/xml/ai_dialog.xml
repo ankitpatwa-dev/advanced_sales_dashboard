@@ -4,30 +4,30 @@
 <!-- =========================================================================
      AI Dialog Template
      ========================================================================= -->
-<t t-name="advanced_sales_dashboard.AIDialog" owl="1">
-    <t t-if="props.open">
-        <div class="ai-modal-overlay" t-on-click.self="close">
+<t t-name="advanced_sales_dashboard.AIDialog">
+    <t t-if="this.props.open">
+        <div class="ai-modal-overlay o_asd_ai_dialog" t-on-click.self="this.close">
             <div class="ai-modal">
 
                 <div class="ai-modal-header">
-                    <div class="ai-modal-icon"><i class="fa fa-magic"/></div>
+                    <div class="ai-modal-icon"><i class="oi" data-icon="wand_stars" role="img" aria-hidden="true"/></div>
                     <div>
-                        <h3 t-esc="modeLabel"/>
-                        <p t-esc="modeSubtitle"/>
+                        <h3 t-out="this.modeLabel"/>
+                        <p t-out="this.modeSubtitle"/>
                     </div>
-                    <button t-on-click="close"><i class="fa fa-times"/></button>
+                    <button t-on-click="this.close" title="Close" aria-label="Close"><i class="oi" data-icon="close" role="img" aria-hidden="true"/></button>
                 </div>
 
                 <div class="ai-modal-body">
                     <!-- Keywords (item mode only) -->
-                    <t t-if="props.mode === 'item'">
+                    <t t-if="this.props.mode === 'item'">
                         <div style="margin-bottom:10px;">
                             <label style="font-size:11px;font-weight:700;color:var(--dash-muted);text-transform:uppercase;letter-spacing:.6px;">
                                 Keywords (optional)
                             </label>
                             <input class="ai-prompt-input" style="min-height:36px;"
                                    type="text"
-                                   t-att-value="state.keywords"
+                                   t-att-value="this.state.keywords"
                                    t-on-input="(e) => this.state.keywords = e.target.value"
                                    placeholder="revenue, monthly, salesperson"/>
                         </div>
@@ -38,41 +38,41 @@
                         Describe what you want
                     </label>
                     <textarea class="ai-prompt-input"
-                              t-att-value="state.prompt"
+                              t-att-value="this.state.prompt"
                               t-on-input="(e) => this.state.prompt = e.target.value"
-                              t-att-placeholder="promptPlaceholder"/>
+                              t-att-placeholder="this.promptPlaceholder"/>
 
                     <!-- Result area -->
-                    <t t-if="state.loading or state.result or state.error">
+                    <t t-if="this.state.loading or this.state.result or this.state.error">
                         <div class="ai-result">
-                            <t t-if="state.loading">
+                            <t t-if="this.state.loading">
                                 <div class="ai-loading-dots">
                                     <span/><span/><span/>
                                     <span style="margin-left:6px;color:var(--dash-muted);font-size:12px;">AI is thinking…</span>
                                 </div>
                             </t>
-                            <t t-elif="state.error">
+                            <t t-elif="this.state.error">
                                 <div style="color:var(--dash-danger);">
-                                    <i class="fa fa-exclamation-circle me-2"/>
-                                    <t t-esc="state.error"/>
+                                    <i class="oi me-2" data-icon="error" role="img" aria-hidden="true"/>
+                                    <t t-out="this.state.error"/>
                                 </div>
                             </t>
                             <t t-else="">
-                                <t t-esc="state.result"/>
+                                <t t-out="this.state.result"/>
                             </t>
                         </div>
                     </t>
                 </div>
 
                 <div class="ai-modal-footer">
-                    <button class="btn-ai-cancel" t-on-click="close">Cancel</button>
-                    <button class="btn-ai-send" t-on-click="sendPrompt"
-                            t-att-disabled="state.loading or !state.prompt.trim()">
-                        <t t-if="state.loading">
-                            <i class="fa fa-spinner fa-spin"/> Generating…
+                    <button class="btn-ai-cancel" t-on-click="this.close">Cancel</button>
+                    <button class="btn-ai-send" t-on-click="this.sendPrompt"
+                            t-att-disabled="this.state.loading or !this.state.prompt.trim()">
+                        <t t-if="this.state.loading">
+                            <i class="oi oi-spin" data-icon="progress_activity" role="img" aria-hidden="true"/> Generating…
                         </t>
                         <t t-else="">
-                            <i class="fa fa-magic"/> Generate
+                            <i class="oi" data-icon="wand_stars" role="img" aria-hidden="true"/> Generate
                         </t>
                     </button>
                 </div>

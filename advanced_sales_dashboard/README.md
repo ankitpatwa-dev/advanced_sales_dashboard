@@ -4,7 +4,7 @@
   </a>
 </p>
 
-<h1 align="center">Advanced Sales Dashboard for Odoo 19</h1>
+<h1 align="center">Advanced Sales Dashboard for Odoo 20</h1>
 
 <p align="center">
   <strong>An AI-powered, real-time analytics dashboard with dynamic widgets, GridStack drag-and-drop layout, and multiple themes. Crafted by <a href="https://devscodespace.com">DevsCodespace</a>.</strong>
@@ -14,13 +14,13 @@
 
 ## 🚀 Overview
 
-The **Advanced Sales Dashboard** is a feature-complete analytics module for Odoo 19 designed to give you extreme flexibility and real-time insights into your sales data. Whether you need a high-level executive overview, a localized team performance chart, or AI-driven insights extracted from your KPIs, this dashboard delivers a premium experience natively inside Odoo.
+The **Advanced Sales Dashboard** is a feature-complete analytics module for Odoo 20 designed to give you extreme flexibility and real-time insights into your sales data. Whether you need a high-level executive overview, a localized team performance chart, or AI-driven insights extracted from your KPIs, this dashboard delivers a premium experience natively inside Odoo.
 
 ### Key Features
 *   ✨ **AI-Powered Insights:** Generate complete dashboards, setup tile configuration with keyword prompts, or extract insights directly from individual charts using Gemini/OpenAI!
 *   📱 **Fluid Drag & Drop Layout:** Powered by GridStack.js. Move, resize, and position your components instantly in Edit Mode. Layout personalization is saved securely per-dashboard.
 *   🔄 **Real-Time Data Polling:** The Auto-Refresh engine fetches new data and triggers smooth animated chart re-renders natively inside OWL, keeping the screen alive without full page reloads.
-*   🎨 **Beautiful Visuals:** Includes 6 predefined UI themes, 7 chart color palettes, native SVG icons, font-awesome integration, and gorgeous glassmorphic/neumorphic tooltips.
+*   🎨 **Beautiful Visuals:** Includes 6 predefined UI themes, 7 chart color palettes, native SVG and Material Symbols icons, and gorgeous glassmorphic/neumorphic tooltips.
 *   📈 **Multiple Component Types:** KPI Cards, Line/Bar/Pie Charts, Gauges, Todo Lists, and compact/card Data Tables.
 *   ⬇️ **Extensive Export Options:** Download tile data as Excel (`.xlsx`), CSV, PDF, or snapshot charts as PNG directly from the dashboard controls.
 
@@ -50,11 +50,14 @@ _Select any chart and let the integrated AI engine interpret the data trends, pr
 ## ⚙️ How to Configure the App
 
 ### 1. Installation & Setup
-1. Place the `advanced_sales_dashboard` folder into your Odoo 19 `addons` path.
+1. Place the `advanced_sales_dashboard` folder into your Odoo 20 `addons` path.
 2. Restart your Odoo server.
 3. Turn on **Developer Mode** in Odoo.
 4. Go to **Apps**, click **Update Apps List**, search for `Advanced Sales Dashboard`, and click **Activate**.
-5. **Assign User Permissions:** Navigate to **Settings** ➡️ **Users & Companies** ➡️ **Users**. Select the user you want to grant access to, and under the *Access Rights* tab, set their permission for the `Advanced Sales Dashboard`.
+5. **Assign User Permissions:** The administrator gets *Dashboard Administrator* on install. Navigate to **Settings** ➡️ **Users & Companies** ➡️ **Users**. Select the user you want to grant access to, and under the *Access Rights* tab, set their permission for the `Advanced Sales Dashboard`:
+   *   **Dashboard User:** sees their own dashboards, the ones shared with them and the predefined ones; creates and edits their own dashboards (deleting is a manager right).
+   *   **Dashboard Manager:** also edits and deletes the dashboards they can see, including the predefined ones.
+   *   **Dashboard Administrator:** all dashboards, plus the AI settings.
 
 ### 2. Accessing the Dashboard
 Go to the **Sales** application in the Odoo Top Bar, then click the **Dashboard** menu item.
@@ -77,6 +80,12 @@ Go to the **Sales** application in the Odoo Top Bar, then click the **Dashboard*
 
 ### 5. Managing Auto-Refresh (Polling)
 Click the **Auto** button with the clock icon in the header. If enabled, the dashboard will silently poll the server for fresh data in the background based on the configured polling interval (default 30 seconds). A pulsing "Live" indicator will appear in the top header. Any widget whose data has changed will animate gracefully.
+
+### 6. Icons (Odoo 20)
+Odoo 20 no longer loads Font Awesome in the backend. Tile icons are [Material Symbols](https://fonts.google.com/icons) names such as `attach_money`, `shopping_cart` or `trophy`; the tile configurator offers a few with one click. Font Awesome classes saved by the Odoo 19 version or found in imported JSON files (`fa-dollar`...) are converted automatically.
+
+### 7. Libraries
+Chart.js is the one shipped with Odoo. GridStack (MIT), SheetJS (Apache-2.0), jsPDF and jsPDF-AutoTable (MIT) are included in `static/lib` (no CDN) and loaded only when the dashboard opens or a tile is exported.
 
 ---
 

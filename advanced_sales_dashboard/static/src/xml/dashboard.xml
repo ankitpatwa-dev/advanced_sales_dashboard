@@ -4,34 +4,38 @@
 <!-- =========================================================================
      Main Application Template
      ========================================================================= -->
-<t t-name="advanced_sales_dashboard.App" owl="1">
-    <div t-attf-class="advanced-dashboard-app o_action {{ themeClass }} {{ state.editMode ? 'edit-mode' : '' }}">
+<t t-name="advanced_sales_dashboard.App">
+    <div t-attf-class="advanced-dashboard-app o_action {{ this.themeClass }} {{ this.state.editMode ? 'edit-mode' : '' }}">
 
         <!-- ── Sidebar ──────────────────────────────────────────────────── -->
-        <div t-attf-class="dash-sidebar {{ state.sidebarCollapsed ? 'collapsed' : '' }}">
+        <div t-attf-class="dash-sidebar {{ this.state.sidebarCollapsed ? 'collapsed' : '' }}">
 
             <!-- Logo / toggle -->
             <div class="sidebar-logo">
-                <i class="fa fa-dashboard logo-icon"/>
+                <i class="oi logo-icon" data-icon="speed" role="img" aria-hidden="true"/>
                 <span class="logo-text">Dashboards</span>
-                <button class="sidebar-btn ms-auto p-1" style="margin-left:auto"
+                <button class="sidebar-btn sidebar-toggle ms-auto p-1"
+                        t-att-title="this.state.sidebarCollapsed ? 'Expand' : 'Collapse'"
+                        t-att-aria-label="this.state.sidebarCollapsed ? 'Expand' : 'Collapse'"
                         t-on-click="() => this.state.sidebarCollapsed = !this.state.sidebarCollapsed">
-                    <i t-attf-class="fa {{ state.sidebarCollapsed ? 'fa-chevron-right' : 'fa-chevron-left' }}"/>
+                    <i class="oi" t-att-data-icon="this.state.sidebarCollapsed ? 'chevron_right' : 'chevron_left'" role="img" aria-hidden="true"/>
                 </button>
             </div>
 
             <!-- Board list -->
             <div class="sidebar-section-title">MY DASHBOARDS</div>
             <div class="sidebar-board-list">
-                <t t-foreach="state.boards" t-as="board" t-key="board.id">
-                    <div t-attf-class="sidebar-board-item {{ state.activeBoardId === board.id ? 'active' : '' }}"
+                <t t-foreach="this.state.boards" t-as="board" t-key="board.id">
+                    <div t-attf-class="sidebar-board-item {{ this.state.activeBoardId === board.id ? 'active' : '' }}"
+                         t-att-data-board-id="board.id"
+                         t-att-title="board.name"
                          t-on-click="() => this.selectBoard(board.id)">
-                        <i t-attf-class="board-icon fa {{ board.is_predefined ? 'fa-star' : 'fa-th-large' }}"/>
-                        <span class="board-name" t-esc="board.name"/>
-                        <span class="board-badge" t-esc="board.item_count"/>
+                        <i class="oi board-icon" t-att-data-icon="board.is_predefined ? 'star' : 'grid_view'" role="img" aria-hidden="true"/>
+                        <span class="board-name" t-out="board.name"/>
+                        <span class="board-badge" t-out="board.item_count"/>
                     </div>
                 </t>
-                <t t-if="!state.boards.length">
+                <t t-if="!this.state.boards.length">
                     <div class="text-center py-3" style="color:rgba(255,255,255,.3);font-size:12px;">
                         No dashboards yet
                     </div>
@@ -41,36 +45,40 @@
 
             <!-- Global Controls -->
             <div class="sidebar-section-title">GLOBAL CONTROLS</div>
-            <div class="sidebar-controls px-3 d-flex flex-column gap-3">
-                
+            <!-- d-flex is !important: hide the block with t-if when the sidebar is collapsed -->
+            <div t-if="!this.state.sidebarCollapsed" class="sidebar-controls px-3 d-flex flex-column gap-3">
+
                 <!-- Date Filter -->
                 <div class="sidebar-control-group">
                     <label class="small fw-bold mb-1 d-block" style="color:var(--dash-sidebar-text);opacity:.7">TIME PERIOD</label>
                     <DateRangeFilter
-                        value="state.globalDateFilter"
-                        dateStart="state.globalDateStart"
-                        dateEnd="state.globalDateEnd"
-                        onChange="onGlobalDateChange"/>
+                        value="this.state.globalDateFilter"
+                        dateStart="this.state.globalDateStart"
+                        dateEnd="this.state.globalDateEnd"
+                        onChange="this.onGlobalDateChange"/>
                 </div>
 
                 <!-- AI -->
                 <div class="sidebar-control-group">
                     <button class="sidebar-btn ai-btn w-100" t-on-click="() => this.openAIDialog('dashboard')"
                             title="Generate with AI">
-                        <i class="fa fa-magic"/>
+                        <i class="oi" data-icon="wand_stars" role="img" aria-hidden="true"/>
                         <span>AI Generate</span>
                     </button>
                 </div>
 
                 <!-- Themes -->
-                <div class="sidebar-control-group">
+                <div class="sidebar-control-group" t-if="this.canEdit">
                     <label class="small fw-bold mb-1 d-block" style="color:var(--dash-sidebar-text);opacity:.7">SELECT THEME</label>
                     <div class="theme-dots py-1">
-                        <t t-foreach="themes" t-as="theme" t-key="theme.id">
-                            <div t-attf-class="theme-dot {{ state.activeBoard?.theme === theme.id ? 'active' : '' }}"
-                                 t-att-style="`background:${theme.color}`"
-                                 t-att-title="theme.label"
-                                 t-on-click="() => this.setTheme(theme.id)"/>
+                        <t t-foreach="this.themes" t-as="theme" t-key="theme.id">
+                            <button type="button"
+                                    t-attf-class="theme-dot {{ this.state.activeBoard?.theme === theme.id ? 'active' : '' }}"
+                                    t-att-style="`background:${theme.color}`"
+                                    t-att-title="theme.label"
+                                    t-att-aria-label="theme.label"
+                                    t-att-data-theme="theme.id"
+                                    t-on-click="() => this.setTheme(theme.id)"/>
                         </t>
                     </div>
                 </div>
@@ -78,12 +86,12 @@
 
             <!-- Sidebar actions -->
             <div class="sidebar-actions">
-                <button class="sidebar-btn primary" t-on-click="createBoard">
-                    <i class="fa fa-plus"/>
+                <button class="sidebar-btn primary o_asd_new_board" t-on-click="this.createBoard" title="New Dashboard">
+                    <i class="oi" data-icon="add" role="img" aria-hidden="true"/>
                     <span>New Dashboard</span>
                 </button>
-                <button class="sidebar-btn" t-on-click="importBoard">
-                    <i class="fa fa-upload"/>
+                <button class="sidebar-btn" t-on-click="this.importBoard" title="Import">
+                    <i class="oi" data-icon="upload" role="img" aria-hidden="true"/>
                     <span>Import</span>
                 </button>
             </div>
@@ -94,66 +102,70 @@
 
             <!-- Header -->
             <div class="dash-header">
-                <div class="dash-title" t-esc="state.activeBoard?.name || 'Advanced Dashboard'"/>
+                <div class="dash-title" t-out="this.state.activeBoard?.name || 'Advanced Dashboard'"
+                     t-att-title="this.canEdit ? 'Double-click to rename' : ''"
+                     t-on-dblclick="this.renameBoard"/>
 
                 <div class="header-controls">
                     <!-- Refresh indicator -->
-                    <t t-if="state.polling">
-                        <span title="Real-time updating" style="color:var(--dash-success);font-size:12px;">
-                            <i class="fa fa-circle"/> Live
+                    <t t-if="this.state.polling">
+                        <span class="o_asd_live" title="Real-time updating" style="color:var(--dash-success);font-size:12px;">
+                            <i class="oi" data-icon="circle" role="img" aria-hidden="true" style="font-size:10px"/> Live
                         </span>
                     </t>
 
-                    <button class="dash-btn" t-on-click="() => this.manualRefresh()" title="Refresh">
-                        <i t-attf-class="fa fa-refresh {{ state.loading ? 'fa-spin' : '' }}"/>
+                    <button class="dash-btn o_asd_refresh" t-on-click="() => this.manualRefresh()" title="Refresh" aria-label="Refresh">
+                        <i t-attf-class="oi {{ this.state.loading ? 'oi-spin' : '' }}" data-icon="refresh" role="img" aria-hidden="true"/>
                     </button>
 
-                    <button class="dash-btn" t-on-click="toggleAutoRefresh"
-                            t-att-class="state.activeBoard?.auto_refresh ? 'active' : ''"
-                            title="Toggle auto-refresh">
-                        <i class="fa fa-clock-o"/> Auto
-                    </button>
+                    <t t-if="this.canEdit">
+                        <button t-attf-class="dash-btn o_asd_auto {{ this.state.activeBoard?.auto_refresh ? 'active' : '' }}"
+                                t-on-click="this.toggleAutoRefresh"
+                                title="Toggle auto-refresh">
+                            <i class="oi" data-icon="schedule" role="img" aria-hidden="true"/> Auto
+                        </button>
 
-                    <!-- Edit mode -->
-                    <button class="dash-btn" t-on-click="toggleEditMode"
-                            t-att-class="state.editMode ? 'active' : ''"
-                            title="Toggle edit mode">
-                        <i class="fa fa-pencil"/> Edit
-                    </button>
+                        <!-- Edit mode -->
+                        <button t-attf-class="dash-btn o_asd_edit {{ this.state.editMode ? 'active' : '' }}"
+                                t-on-click="this.toggleEditMode"
+                                title="Toggle edit mode">
+                            <i class="oi" data-icon="edit" role="img" aria-hidden="true"/> Edit
+                        </button>
+                    </t>
 
                     <!-- Add tile (only in edit mode) -->
-                    <t t-if="state.editMode">
-                        <button class="dash-btn" t-on-click="openNewItemConfigurator" title="Add tile">
-                            <i class="fa fa-plus"/> Add Tile
+                    <t t-if="this.state.editMode">
+                        <button class="dash-btn o_asd_add_tile" t-on-click="this.openNewItemConfigurator" title="Add tile">
+                            <i class="oi" data-icon="add" role="img" aria-hidden="true"/> Add Tile
                         </button>
                     </t>
 
                     <!-- Export / Duplicate / Delete -->
-                    <t t-if="state.activeBoardId">
-                        <button class="dash-btn" t-on-click="exportBoard" title="Export JSON">
-                            <i class="fa fa-download"/>
+                    <t t-if="this.state.activeBoardId">
+                        <button class="dash-btn o_asd_export" t-on-click="this.exportBoard" title="Export JSON" aria-label="Export JSON">
+                            <i class="oi" data-icon="download" role="img" aria-hidden="true"/>
                         </button>
-                        <button class="dash-btn" t-on-click="duplicateBoard" title="Duplicate dashboard">
-                            <i class="fa fa-copy"/>
+                        <button class="dash-btn o_asd_duplicate" t-on-click="this.duplicateBoard" title="Duplicate dashboard" aria-label="Duplicate dashboard">
+                            <i class="oi" data-icon="content_copy" role="img" aria-hidden="true"/>
                         </button>
-                        <button class="dash-btn danger" t-on-click="deleteBoard" title="Delete dashboard">
-                            <i class="fa fa-trash"/>
+                        <button t-if="this.canDelete" class="dash-btn danger o_asd_delete" t-on-click="this.deleteBoard" title="Delete dashboard" aria-label="Delete dashboard">
+                            <i class="oi" data-icon="delete" role="img" aria-hidden="true"/>
                         </button>
                     </t>
                 </div>
             </div>
 
             <!-- Error state -->
-            <t t-if="state.hasError">
-                <div class="m-4 p-4 rounded" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">
-                    <h5><i class="fa fa-exclamation-triangle me-2"/> Error</h5>
-                    <p t-esc="state.errorMessage"/>
-                    <button class="dash-btn" t-on-click="retryLoad">Retry</button>
+            <t t-if="this.state.hasError">
+                <div class="m-4 p-4 rounded o_asd_error" style="background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;">
+                    <h5><i class="oi me-2" data-icon="warning" role="img" aria-hidden="true"/> Error</h5>
+                    <p t-out="this.state.errorMessage"/>
+                    <button class="dash-btn" t-on-click="this.retryLoad">Retry</button>
                 </div>
             </t>
 
             <!-- Full loading state -->
-            <t t-elif="state.loading and !state.activeBoard">
+            <t t-elif="this.state.loading and !this.state.activeBoard">
                 <div class="dash-empty" style="height:80vh;">
                     <div class="spinner" style="width:40px;height:40px;border-width:4px;margin-bottom:12px;"/>
                     <span>Loading Dashboards...</span>
@@ -161,51 +173,53 @@
             </t>
 
             <!-- Empty: no boards -->
-            <t t-elif="!state.activeBoard and !state.loading">
-                <div class="dash-empty" style="height:80vh;">
-                    <i class="fa fa-dashboard"/>
+            <t t-elif="!this.state.activeBoard and !this.state.loading">
+                <div class="dash-empty o_asd_no_board" style="height:80vh;">
+                    <i class="oi" data-icon="speed" role="img" aria-hidden="true"/>
                     <div>
                         <strong>No dashboards yet</strong>
                         <p style="margin-top:4px;font-size:12px;">Click "New Dashboard" to create one, or use AI Generate.</p>
                     </div>
                     <button class="dash-btn ai-btn" t-on-click="() => this.openAIDialog('dashboard')">
-                        <i class="fa fa-magic"/> Generate with AI
+                        <i class="oi" data-icon="wand_stars" role="img" aria-hidden="true"/> Generate with AI
                     </button>
                 </div>
             </t>
 
             <!-- Dashboard content -->
-            <t t-elif="state.activeBoard">
+            <t t-elif="this.state.activeBoard">
                 <div class="dash-grid-area">
                     <DashboardGrid
-                        board="state.activeBoard"
-                        editMode="state.editMode"
-                        globalDateFilter="state.globalDateFilter"
-                        globalDateStart="state.globalDateStart"
-                        globalDateEnd="state.globalDateEnd"
-                        refreshTrigger="state.refreshTrigger"
-                        onEdit="openConfigurator"
-                        onDelete="onItemDeleted"/>
+                        board="this.state.activeBoard"
+                        editMode="this.state.editMode"
+                        globalDateFilter="this.state.globalDateFilter"
+                        globalDateStart="this.state.globalDateStart"
+                        globalDateEnd="this.state.globalDateEnd"
+                        refreshTrigger="this.state.refreshTrigger"
+                        onEdit="this.openConfigurator"
+                        onDelete="this.onItemDeleted"
+                        onLayoutChange="this.onLayoutChange"/>
                 </div>
             </t>
         </div>
 
         <!-- ── Item Configurator Panel ──────────────────────────────────── -->
         <ItemConfigurator
-            open="state.configuratorOpen"
-            boardId="state.activeBoardId"
-            itemId="state.configuratorItemId"
-            onSave="onItemSaved"
-            onClose="closeConfigurator"
-            onDelete="onItemDeleted"/>
+            open="this.state.configuratorOpen"
+            boardId="this.state.activeBoardId"
+            itemId="this.state.configuratorItemId"
+            onSave="this.onItemSaved"
+            onClose="this.closeConfigurator"
+            onDelete="this.onItemDeleted"
+            canDelete="this.canDelete"/>
 
         <!-- ── AI Dialog ─────────────────────────────────────────────────── -->
         <AIDialog
-            open="state.aiDialogOpen"
-            mode="state.aiDialogMode"
-            boardId="state.activeBoardId"
-            onClose="closeAIDialog"
-            onApply="onAIApply"/>
+            open="this.state.aiDialogOpen"
+            mode="this.state.aiDialogMode"
+            boardId="this.state.activeBoardId"
+            onClose="this.closeAIDialog"
+            onApply="this.onAIApply"/>
 
     </div>
 </t>
@@ -213,9 +227,9 @@
 <!-- =========================================================================
      Grid Template
      ========================================================================= -->
-<t t-name="advanced_sales_dashboard.Grid" owl="1">
-    <div class="grid-stack" t-ref="gridContainer">
-        <t t-foreach="props.board.item_ids" t-as="item" t-key="item.id">
+<t t-name="advanced_sales_dashboard.Grid">
+    <div class="grid-stack" t-ref="this.gridRef">
+        <t t-foreach="this.props.board.item_ids" t-as="item" t-key="item.id">
             <div class="grid-stack-item"
                  t-att-gs-x="item.grid_x"
                  t-att-gs-y="item.grid_y"
@@ -225,40 +239,42 @@
                 <div class="grid-stack-item-content">
                     <DashboardItem
                         config="item"
-                        editMode="props.editMode"
-                        globalDateFilter="props.globalDateFilter"
-                        globalDateStart="props.globalDateStart"
-                        globalDateEnd="props.globalDateEnd"
-                        refreshTrigger="props.refreshTrigger"
-                        onEdit="props.onEdit"
-                        onDelete="props.onDelete"/>
+                        editMode="this.props.editMode"
+                        canEdit="this.props.board.can_edit"
+                        canDelete="this.props.board.can_delete"
+                        globalDateFilter="this.props.globalDateFilter"
+                        globalDateStart="this.props.globalDateStart"
+                        globalDateEnd="this.props.globalDateEnd"
+                        refreshTrigger="this.props.refreshTrigger"
+                        onEdit="this.props.onEdit"
+                        onDelete="this.props.onDelete"/>
                 </div>
             </div>
         </t>
-        <t t-if="!props.board.item_ids or !props.board.item_ids.length">
-            <div class="dash-empty" style="height:60vh;grid-column:1/-1;">
-                <i class="fa fa-th-large"/>
-                <strong>This dashboard is empty</strong>
-                <p style="font-size:12px;">Switch to Edit mode and click "+ Add Tile" to get started.</p>
-            </div>
-        </t>
     </div>
+    <t t-if="!this.props.board.item_ids or !this.props.board.item_ids.length">
+        <div class="dash-empty o_asd_empty_board" style="height:60vh;">
+            <i class="oi" data-icon="grid_view" role="img" aria-hidden="true"/>
+            <strong>This dashboard is empty</strong>
+            <p style="font-size:12px;" t-if="this.props.board.can_edit">Switch to Edit mode and click "+ Add Tile" to get started.</p>
+        </div>
+    </t>
 </t>
 
 <!-- =========================================================================
      Date Range Filter Template
      ========================================================================= -->
-<t t-name="advanced_sales_dashboard.DateRangeFilter" owl="1">
-    <div class="d-flex align-items-center gap-2">
-        <select class="dash-select" t-model="state.filter" t-on-change="onFilterChange">
-            <t t-foreach="options" t-as="opt" t-key="opt.value">
-                <option t-att-value="opt.value" t-esc="opt.label"/>
+<t t-name="advanced_sales_dashboard.DateRangeFilter">
+    <div class="d-flex flex-wrap align-items-center gap-2 o_asd_date_filter">
+        <select class="dash-select" t-on-change="this.onFilterChange" aria-label="Time period">
+            <t t-foreach="this.options" t-as="opt" t-key="opt.value">
+                <option t-att-value="opt.value" t-att-selected="this.state.filter === opt.value" t-out="opt.label"/>
             </t>
         </select>
-        <t t-if="isCustom">
-            <input type="date" class="dash-select" t-att-value="state.start" t-on-change="onStartChange"/>
+        <t t-if="this.isCustom">
+            <input type="date" class="dash-select" aria-label="From" t-att-value="this.state.start" t-on-change="this.onStartChange"/>
             <span style="color:var(--dash-muted)">–</span>
-            <input type="date" class="dash-select" t-att-value="state.end" t-on-change="onEndChange"/>
+            <input type="date" class="dash-select" aria-label="To" t-att-value="this.state.end" t-on-change="this.onEndChange"/>
         </t>
     </div>
 </t>

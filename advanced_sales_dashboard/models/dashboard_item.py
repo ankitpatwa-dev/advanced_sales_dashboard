@@ -1,6 +1,45 @@
 # -*- coding: utf-8 -*-
-from odoo import models, fields, api, _
+from odoo import models, fields, api
 import json
+
+# Odoo 20 no longer loads Font Awesome in the backend: tiles use Material Symbols
+# names (``<i class="oi" data-icon="..."/>``). Icons saved by the 19.0 version or
+# found in imported JSON files are converted with this map.
+DEFAULT_ICON = 'bar_chart'
+FA_TO_MATERIAL = {
+    'fa-bar-chart': 'bar_chart', 'fa-bar-chart-o': 'bar_chart', 'fa-area-chart': 'area_chart',
+    'fa-line-chart': 'show_chart', 'fa-pie-chart': 'pie_chart', 'fa-dollar': 'attach_money',
+    'fa-usd': 'attach_money', 'fa-money': 'payments', 'fa-euro': 'euro', 'fa-eur': 'euro',
+    'fa-inr': 'currency_rupee', 'fa-rupee': 'currency_rupee', 'fa-gbp': 'currency_pound',
+    'fa-jpy': 'currency_yen', 'fa-shopping-cart': 'shopping_cart', 'fa-shopping-bag': 'shopping_bag',
+    'fa-shopping-basket': 'shopping_basket', 'fa-credit-card': 'credit_card',
+    'fa-bullseye': 'crisis_alert', 'fa-dot-circle-o': 'crisis_alert', 'fa-user': 'person',
+    'fa-user-o': 'person', 'fa-users': 'group', 'fa-trophy': 'trophy', 'fa-star': 'star',
+    'fa-check-square': 'checklist', 'fa-check-square-o': 'checklist', 'fa-tasks': 'checklist',
+    'fa-list': 'list_alt', 'fa-list-ul': 'format_list_bulleted', 'fa-table': 'table',
+    'fa-calendar': 'calendar_today', 'fa-clock-o': 'schedule', 'fa-truck': 'local_shipping',
+    'fa-cube': 'deployed_code', 'fa-cubes': 'inventory_2', 'fa-archive': 'archive',
+    'fa-building': 'business', 'fa-globe': 'public', 'fa-map-marker': 'location_on',
+    'fa-percent': 'percent', 'fa-tag': 'sell', 'fa-tags': 'sell', 'fa-file': 'description',
+    'fa-file-text': 'description', 'fa-file-text-o': 'description', 'fa-sticky-note': 'sticky_note_2',
+    'fa-sticky-note-o': 'sticky_note_2', 'fa-tachometer': 'speed', 'fa-dashboard': 'speed',
+    'fa-envelope': 'mail', 'fa-phone': 'call', 'fa-handshake-o': 'handshake', 'fa-rocket': 'rocket',
+    'fa-heart': 'favorite', 'fa-flag': 'flag', 'fa-bell': 'notifications', 'fa-cog': 'settings',
+    'fa-line-chart-o': 'show_chart', 'fa-arrow-up': 'arrow_upward', 'fa-arrow-down': 'arrow_downward',
+    'fa-bolt': 'flash_on', 'fa-lightbulb-o': 'lightbulb', 'fa-gift': 'card_giftcard',
+    'fa-industry': 'factory', 'fa-database': 'database', 'fa-pencil': 'edit',
+}
+
+
+def normalize_icon(icon):
+    """Return a Material Symbols name for ``icon`` (Font Awesome classes are mapped)."""
+    icon = (icon or '').strip()
+    if not icon:
+        return DEFAULT_ICON
+    if icon.startswith('fa ') or icon.startswith('fa-'):
+        fa_name = next((part for part in icon.split() if part.startswith('fa-')), '')
+        return FA_TO_MATERIAL.get(fa_name, DEFAULT_ICON)
+    return icon
 
 
 class DashboardItem(models.Model):
@@ -123,8 +162,9 @@ class DashboardItem(models.Model):
     ], string='Accent Color', default='primary')
 
     icon = fields.Char(
-        'Icon (FA class)', default='fa-bar-chart',
-        help='Font Awesome 4 icon class, e.g. fa-dollar, fa-shopping-cart'
+        'Icon', default=DEFAULT_ICON,
+        help='Material Symbols icon name, e.g. attach_money, shopping_cart, bar_chart. '
+             'Font Awesome classes from older versions (fa-dollar) are converted automatically.'
     )
 
     # ------------------------------------------------------------------
@@ -196,6 +236,21 @@ class DashboardItem(models.Model):
     ai_keywords  = fields.Char('AI Keywords')
 
     # ------------------------------------------------------------------
+    # ORM
+    # ------------------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if 'icon' in vals:
+                vals['icon'] = normalize_icon(vals['icon'])
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'icon' in vals:
+            vals = dict(vals, icon=normalize_icon(vals['icon']))
+        return super().write(vals)
+
+    # ------------------------------------------------------------------
     # Serialization
     # ------------------------------------------------------------------
     def get_item_config(self):
@@ -231,7 +286,7 @@ class DashboardItem(models.Model):
             'smooth_line':         self.smooth_line,
             # visual
             'color_theme':         self.color_theme,
-            'icon':                self.icon or 'fa-bar-chart',
+            'icon':                normalize_icon(self.icon),
             # units
             'unit_type':           self.unit_type,
             'custom_unit':         self.custom_unit or '',
